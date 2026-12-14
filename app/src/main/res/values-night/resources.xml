@@ -1,0 +1,8 @@
+<resources>
+    <color name="sky">#080809</color>
+    <color name="dialogAccent">#D5C7FC</color>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/sky</item>
+        <item name="android:colorAccent">@color/dialogAccent</item>
+    </style>
+</resources>

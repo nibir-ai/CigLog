@@ -1,0 +1,265 @@
+package dev.nibir.ciglog
+
+import android.content.Context
+import android.os.Bundle
+import android.text.format.DateFormat
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.*
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.*
+import java.time.*
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val prefs = getSharedPreferences("preferences", Context.MODE_PRIVATE)
+        // Previous releases and people who started via a widget already have a
+        // journal. A fresh launch creates the journal only after setup finishes.
+        val needsSetup = !prefs.getBoolean("setup_finished", false) && !getDatabasePath(JOURNAL_FILE).exists()
+        (application as CigLog).feedback
+        setContent {
+            var firstRun by remember { mutableStateOf(needsSetup) }
+            var appearance by remember { mutableIntStateOf(prefs.getInt("appearance", 1)) }
+            var haptics by remember { mutableStateOf(prefs.getBoolean("haptics", true)) }
+            val night = when (appearance) {
+                1 -> false
+                2 -> true
+                else -> isSystemInDarkTheme()
+            }
+            LaunchedEffect(night) {
+                val style = SystemBarStyle.auto(0, 0) { night }
+                enableEdgeToEdge(style, style)
+            }
+            CigLogTheme(night) {
+                val changeAppearance: (Int) -> Unit = {
+                    appearance = it
+                    prefs.edit().putInt("appearance", it).apply()
+                }
+                if (firstRun) {
+                    FirstRun(appearance, changeAppearance) {
+                        prefs.edit().putBoolean("setup_finished", true).apply()
+                        firstRun = false
+                    }
+                } else CigLogApp((application as CigLog).journal, appearance, haptics, changeAppearance, {
+                    haptics = it
+                    prefs.edit().putBoolean("haptics", it).apply()
+                })
+            }
+        }
+    }
+}
+
+private enum class Page(val label: String, val mark: Mark) {
+    Today("Today", Mark.Today), Stats("Stats", Mark.Chart), History("History", Mark.History)
+}
+
+internal fun format(pattern: String): DateTimeFormatter = DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH)
+
+@Composable
+private fun CigLogApp(
+    journal: Journal, appearance: Int, haptics: Boolean,
+    changeAppearance: (Int) -> Unit, changeHaptics: (Boolean) -> Unit
+) {
+    val entries by journal.entries.collectAsStateWithLifecycle()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var zone by remember { mutableStateOf(ZoneId.systemDefault()) }
+    var page by rememberSaveable { mutableStateOf(Page.Today) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<Long?>(null) }
+    var period by rememberSaveable { mutableStateOf(Period.Week) }
+    var failed by remember { mutableStateOf(false) }
+    var retry by remember { mutableIntStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current
+    val view = LocalView.current
+    val feedback = (LocalContext.current.applicationContext as CigLog).feedback
+    val military = DateFormat.is24HourFormat(LocalContext.current)
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(lifecycle, retry) {
+        lifecycle.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            failed = false
+            now = System.currentTimeMillis()
+            zone = ZoneId.systemDefault()
+            try {
+                journal.refresh()
+            } catch (e: android.database.SQLException) {
+                failed = true
+            }
+            while (isActive) {
+                now = System.currentTimeMillis()
+                zone = ZoneId.systemDefault()
+                delay(10_000 - now % 10_000)
+            }
+        }
+    }
+
+    fun message(text: String, undo: (suspend Journal.() -> Unit)? = null) {
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val answer = snackbar.showSnackbar(text, if (undo == null) null else "Undo",
+                duration = SnackbarDuration.Short)
+            if (answer == SnackbarResult.ActionPerformed && undo != null) {
+                feedback.undo()
+                journal.perform(undo) { if (!it) message("Couldn’t undo. Check History.") }
+            }
+        }
+    }
+
+    fun save(original: Entry?, at: Long?) {
+        var added: Entry? = null
+        journal.perform({
+            when {
+                at == null -> remove(requireNotNull(original))
+                original == null -> added = add(at)
+                else -> edit(original, at)
+            }
+        }) { ok ->
+            if (!ok) {
+                editing = null
+                message("Couldn’t save. Please try again.")
+            } else {
+                now = System.currentTimeMillis()
+                editing = null
+                when {
+                    original == null -> message("Cigarette logged") { remove(requireNotNull(added)) }
+                    at == null -> message("Entry deleted") { restore(original) }
+                    else -> message("Time updated") { edit(original, original.millis) }
+                }
+            }
+        }
+    }
+
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val logs = remember(entries, zone) { entries.orEmpty().localLogs(zone) }
+    val week = remember(logs, today) { Insights(logs, today, Period.Week) }
+    val stats = remember(logs, today, period) {
+        if (period == Period.Week) week else Insights(logs, today, period)
+    }
+    BackHandler(enabled = page != Page.Today) { page = Page.Today }
+
+    Surface(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+        )) {
+            val wide = maxWidth >= 680.dp
+            val insetTop = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+            Row(Modifier.fillMaxSize()) {
+                if (wide) NavigationRail(Modifier.padding(top = insetTop)) {
+                    Spacer(Modifier.weight(1f))
+                    Page.entries.forEach { target ->
+                        NavigationRailItem(page == target, { page = target }, { Glyph(target.mark) },
+                            label = { Text(target.label) })
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
+                Column(Modifier.weight(1f)) {
+                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
+                        when {
+                            failed -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("Couldn’t open your log.")
+                                TextButton(onClick = { retry++ }) { Text("Try again") }
+                            }
+                            entries == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                            else -> AnimatedContent(page, Modifier.fillMaxSize(), transitionSpec = {
+                                val sign = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                                (slideInHorizontally(tween(380, easing = LinearOutSlowInEasing)) { sign * it / 7 } +
+                                    fadeIn(tween(205, delayMillis = 60))) togetherWith
+                                    (fadeOut(tween(120)) + slideOutHorizontally(tween(200)) { -sign * it / 10 })
+                            }, label = "Page") { current ->
+                                when (current) {
+                                    Page.Today -> TodayScreen(week, logs.size, logs.firstOrNull()?.entry, now, military,
+                                        insetTop, wide, { settings = true }, { period = Period.Week; page = Page.Stats }) {
+                                        feedback.light()
+                                        if (haptics) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                                        save(null, System.currentTimeMillis())
+                                    }
+                                    Page.Stats -> StatsScreen(stats, period, military, insetTop) { period = it }
+                                    Page.History -> HistoryScreen(logs, today, military, insetTop) { editing = it }
+                                }
+                            }
+                        }
+                        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).widthIn(max = 540.dp))
+                    }
+                    if (!wide) TabDock(page) { page = it }
+
+                }
+            }
+        }
+    }
+    if (settings) SettingsSheet(appearance, haptics, logs, zone, changeAppearance, changeHaptics,
+        { settings = false }, { message(it) })
+    editing?.let { id ->
+        val original = logs.find { it.entry.id == id }
+        if (id == 0L || original != null) EntrySheet(original, zone, military, { editing = null }) {
+            save(original?.entry, it)
+        }
+    }
+}
+
+@Composable
+private fun TabDock(page: Page, choose: (Page) -> Unit) {
+    val position by animateFloatAsState(page.ordinal.toFloat(),
+        spring(dampingRatio = .79f, stiffness = 470f), label = "Moving selection")
+    val scale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 9.dp)
+        .clip(CircleShape).background(Color(0xff19181B)).padding(6.dp)) {
+        val labels = maxWidth / 3 > 94.dp * scale
+        Row(Modifier.fillMaxWidth().selectableGroup().drawBehind {
+            val w = size.width / 3
+            val extra = kotlin.math.abs(kotlin.math.sin(position * Math.PI)).toFloat() * w * .11f
+            drawRoundRect(Color(0xffFBF8F1), Offset(position * w - extra, 0f),
+                Size(w + extra * 2, size.height), CornerRadius(size.height * .5f))
+        }, verticalAlignment = Alignment.CenterVertically) {
+            Page.entries.forEach { target ->
+                val active = page == target
+                val onPill = (1 - kotlin.math.abs(position - target.ordinal)).coerceIn(0f, 1f)
+                val tint = androidx.compose.ui.graphics.lerp(Color(0xffE1DFE4), Color(0xff171619),
+                    ((onPill - .3f) / .4f).coerceIn(0f, 1f))
+                Row(Modifier.weight(1f).clip(CircleShape)
+                    .semantics { if (!labels) contentDescription = target.label }
+                    .selectable(active, role = Role.Tab) { choose(target) }
+                    .heightIn(min = 48.dp).padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.graphicsLayer {
+                        val lift = 1f + .1f * onPill
+                        scaleX = lift
+                        scaleY = lift
+                    }) { Glyph(target.mark, 20.dp, tint, 2.1f) }
+                    if (labels) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(target.label, style = type.labelSmall, color = tint, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}

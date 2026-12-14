@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">CigLog</string>
+    <string name="widget_description">See today’s count and log a cigarette in one tap.</string>
+    <string name="log_cigarette">Log cigarette</string>
+    <string name="today">Today</string>
+    <string name="cigs_today">cigarettes today</string>
+    <string name="wide_name">CigLog • Daily dial</string>
+    <color name="pine">#19181B</color>
+    <color name="ember">#FFFAF0</color>
+    <color name="sky">#FBF8F1</color>
+    <color name="dialogAccent">#584895</color>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/sky</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">@color/dialogAccent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
