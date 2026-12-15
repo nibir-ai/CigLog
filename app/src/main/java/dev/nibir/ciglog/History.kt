@@ -19,17 +19,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.graphics.Color
-import kotlinx.coroutines.launch
 import java.time.*
 import java.time.temporal.ChronoUnit
 
 @Composable
-fun HistoryScreen(logs: List<Log>, today: LocalDate, military: Boolean, top: Dp, edit: (Long) -> Unit) {
-    val groups = remember(logs) { logs.groupBy { it.date } }
+fun HistoryScreen(logs: List<Log>, today: LocalDate, military: Boolean, top: Dp, tools: TrackTools, edit: (Long) -> Unit) {
+    val groups = remember(logs, tools.tracking.confirmed) {
+        logs.groupBy { it.date }.toMutableMap().apply {
+            tools.tracking.confirmed.forEach { putIfAbsent(it, emptyList()) }
+        }.toSortedMap(reverseOrder())
+    }
     val time = format(if (military) "HH:mm" else "h:mm a")
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     var month by rememberSaveable { mutableStateOf(YearMonth.from(today)) }
     Box(Modifier.fillMaxSize().padding(top = top), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 620.dp).fillMaxSize()) {
@@ -44,68 +45,78 @@ fun HistoryScreen(logs: List<Log>, today: LocalDate, military: Boolean, top: Dp,
                 }
             }
 
-            if (logs.isEmpty()) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(gutter),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Box(Modifier.size(78.dp).background(palette.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-                        Glyph(Mark.History, 36.dp, palette.onPrimaryContainer)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton({ tools.open(Panel.Confirm) }) { Text("Confirm days") }
+                TextButton({ tools.open(Panel.Sessions) }) { Text("Pause history") }
+            }
+            if (tools.tracking.clock.start != 0) Box(Modifier.padding(horizontal = gutter)) {
+                Note("Days start at ${tools.time(tools.tracking.clock.start)}")
+            }
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
+                item("calendar") {
+                    AnimatedContent(month, transitionSpec = {
+                        val way = if (targetState > initialState) 1 else -1
+                        (slideInHorizontally(tween(300)) { way * it / 3 } + fadeIn(tween(210))) togetherWith
+                            (slideOutHorizontally(tween(210)) { -way * it / 3 } + fadeOut(tween(155)))
+                    }, label = "Browse months") { shown ->
+                        CalendarPanel(tools.tracking, shown, today, { month = it }, tools.showDay)
                     }
-                    Spacer(Modifier.height(20.dp))
-                    Text("No entries yet", style = type.headlineSmall)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Each cigarette you log will appear here. Use Add to record an earlier one.",
-                        textAlign = TextAlign.Center, style = type.bodyLarge, color = palette.onSurfaceVariant)
                 }
-            } else {
-                LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
-                    item("calendar") {
-                        AnimatedContent(month, transitionSpec = {
-                            val way = if (targetState > initialState) 1 else -1
-                            (slideInHorizontally(tween(300)) { way * it / 3 } + fadeIn(tween(210))) togetherWith
-                                (slideOutHorizontally(tween(210)) { -way * it / 3 } + fadeOut(tween(155)))
-                        }, label = "Browse months") { shown ->
-                        CalendarPanel(groups, shown, today, { month = it }) { date ->
-                            val index = groups.entries.takeWhile { it.key != date }.sumOf { 1 + it.value.size }
-                            scope.launch { listState.animateScrollToItem(1 + index) }
-                        }
+                item("stories") {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        TextButton({ tools.open(Panel.Timeline) }) { Text("Explore timeline") }
+                        if (LocalStories.current.enabled) TextButton({ tools.open(Panel.Memories) }) { Text("Memories") }
+                    }
+                }
+                item("legend") {
+                    Box(Modifier.padding(horizontal = gutter)) {
+                        Note("Tap a day to review it.  – Unknown    0 Smoke-free    ✓ Complete")
+                    }
+                }
+                groups.forEach { (date, day) ->
+                    item(key = date.toString()) {
+                        Row(Modifier.fillMaxWidth().clickable { tools.showDay(date) }
+                            .padding(horizontal = gutter).padding(top = 18.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(when (date) {
+                                today -> "Today"
+                                today.minusDays(1) -> "Yesterday"
+                                else -> date.format(format(if (date.year == today.year) "EEE, MMM d" else "MMM d, yyyy"))
+                            }, style = type.headlineSmall, modifier = Modifier.weight(1f))
+                            val count = if (day.isEmpty()) "Smoke-free" else "${day.size} ${cigarettes(day.size)}"
+                            Text((if (date in tools.tracking.confirmed) "✓ " else "") + count,
+                                style = type.labelMedium, color = palette.onSurfaceVariant)
                         }
                     }
-                    groups.forEach { (date, day) ->
-                        item(key = date.toString()) {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = gutter).padding(top = 18.dp, bottom = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Text(when (date) {
-                                    today -> "Today"
-                                    today.minusDays(1) -> "Yesterday"
-                                    else -> date.format(format(if (date.year == today.year) "EEE, MMM d" else "MMM d, yyyy"))
-                                }, style = type.headlineSmall, modifier = Modifier.weight(1f))
-                                Text("${day.size} ${cigarettes(day.size)}", style = type.labelMedium, color = palette.onSurfaceVariant)
+                    itemsIndexed(day, key = { _, item -> item.entry.id }) { index, item ->
+                        Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Edit entry") { edit(item.entry.id) }
+                            .padding(horizontal = gutter, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                            DayIcon(part(item.time.hour), 26.dp)
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(item.time.format(time), style = type.titleMedium)
+                                item.entry.tag?.let { Note(it) }
+                                if (item.time.toLocalDate() != date) Note(item.time.format(format("MMM d")))
                             }
-                        }
-                        itemsIndexed(day, key = { _, item -> item.entry.id }) { index, item ->
-                            Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Edit entry") { edit(item.entry.id) }
-                                .padding(horizontal = gutter, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
-                                DayIcon(part(item.time.hour), 26.dp)
-                                Spacer(Modifier.width(14.dp))
-                                Text(item.time.format(time), Modifier.weight(1f), style = type.titleMedium)
-                                val previous = day.getOrNull(index + 1)
-                                val detail = if (previous == null) "First of day" else {
-                                    val elapsed = (item.entry.millis - previous.entry.millis) / 60_000
-                                    "${duration(elapsed)} later"
-                                }
-                                Text(detail, style = type.bodySmall, color = palette.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f), textAlign = TextAlign.End)
-                                Spacer(Modifier.width(8.dp))
-                                Glyph(Mark.Next, 18.dp, palette.onSurfaceVariant)
+                            val previous = day.getOrNull(index + 1)
+                            val detail = if (previous == null) "First of day" else {
+                                val elapsed = (item.entry.millis - previous.entry.millis) / 60_000
+                                "${duration(elapsed)} later"
                             }
-                            if (index != day.lastIndex) HorizontalDivider(Modifier.padding(start = 72.dp), color = palette.outlineVariant)
+                            Text(detail, style = type.bodySmall, color = palette.onSurfaceVariant,
+                                modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+                            Spacer(Modifier.width(8.dp))
+                            Glyph(Mark.Next, 18.dp, palette.onSurfaceVariant)
                         }
+                        if (index != day.lastIndex) HorizontalDivider(Modifier.padding(start = 72.dp), color = palette.outlineVariant)
                     }
                 }
             }
         }
     }
 }
+
+val LocalSheetSnackbar = staticCompositionLocalOf<SnackbarHostState?> { null }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,28 +125,41 @@ fun Sheet(close: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
         onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = palette.surface
     ) {
-        Column(Modifier.fillMaxWidth().warmLight().verticalScroll(rememberScrollState()).padding(horizontal = gutter)
-            .padding(bottom = 28.dp), content = body)
+        Box {
+            Column(Modifier.fillMaxWidth().warmLight().verticalScroll(rememberScrollState()).padding(horizontal = gutter)
+                .padding(bottom = 28.dp), content = body)
+            LocalSheetSnackbar.current?.let { SnackbarHost(it, Modifier.align(Alignment.BottomCenter)) }
+        }
     }
 }
 
 @Composable
-fun EntrySheet(original: Log?, zone: ZoneId, military: Boolean, close: () -> Unit, commit: (Long?) -> Unit) {
+fun EntrySheet(
+    original: Log?, zone: ZoneId, military: Boolean, date: LocalDate?, tracking: Tracking,
+    submitting: Boolean, failed: Boolean, close: () -> Unit, commit: (Long?, String?) -> Unit
+) {
     val context = LocalContext.current
     val pickerTheme = if (isNight) R.style.DarkPicker else R.style.LightPicker
-    val initial = remember { (original?.time ?: LocalDateTime.now(zone)).truncatedTo(ChronoUnit.MINUTES) }
+    val initial = rememberSaveable {
+        val now = LocalDateTime.now(zone)
+        val initialTime = when {
+            original != null -> original.time
+            date == null -> now
+            else -> tracking.clock.atDay(date, now.toLocalTime())
+        }
+        initialTime.truncatedTo(ChronoUnit.MINUTES)
+    }
     var chosen by rememberSaveable { mutableStateOf(initial) }
-    val at = chosen.atZone(zone).toInstant().toEpochMilli()
+    var tag by rememberSaveable { mutableStateOf(original?.entry?.tag) }
+    val at = if (chosen == initial && original != null) original.entry.millis
+        else chosen.atZone(zone).toInstant().toEpochMilli()
     val invalid = when {
         zone.rules.getValidOffsets(chosen).isEmpty() -> "This time doesn’t exist on that date."
-        at > System.currentTimeMillis() -> "Choose a time that has already passed."
-        else -> null
+        else -> tracking.data.entries.logProblem(at, original?.entry, System.currentTimeMillis())
     }
-    var submitting by remember { mutableStateOf(false) }
     fun submit(value: Long?) {
         if (submitting) return
-        submitting = true
-        commit(value)
+        commit(value, tag)
     }
     Sheet(close) {
         Text(if (original == null) "Add entry" else "Edit entry", style = type.headlineMedium)
@@ -154,11 +178,18 @@ fun EntrySheet(original: Log?, zone: ZoneId, military: Boolean, close: () -> Uni
                 chosen = chosen.withHour(h).withMinute(m)
             }, chosen.hour, chosen.minute, military).show()
         }
+        Text("Context · optional", style = type.titleSmall)
+        Chips(contexts, tag) { tag = if (it == tag) null else it }
         if (invalid != null) Text(invalid, style = type.bodyMedium, color = palette.error)
+        else {
+            if (tracking.clock.day(at) != chosen.toLocalDate()) Note("Counts toward ${tracking.clock.day(at).shortDate()}")
+            if (original?.entry?.millis != at) tracking.correctionNote(original?.entry?.millis, at)?.let { Note(it) }
+        }
+        if (failed) Text("Couldn’t save. Your changes are still here.", color = palette.error)
         Spacer(Modifier.height(20.dp))
-        Button({ submit(at) }, enabled = !submitting && invalid == null && (original == null || initial != chosen),
+        Button({ submit(at) }, enabled = !submitting && invalid == null && (original == null || initial != chosen || tag != original.entry.tag),
             colors = actionColors(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-            if (submitting) Working("Saving…") else Text(if (original == null) "Add cigarette" else "Save changes")
+            if (submitting) Working("Saving…") else Text(if (failed) "Retry" else if (original == null) "Add cigarette" else "Save changes")
         }
         if (original != null) {
             Spacer(Modifier.height(6.dp))
@@ -173,11 +204,11 @@ fun EntrySheet(original: Log?, zone: ZoneId, military: Boolean, close: () -> Uni
 }
 
 @Composable
-private fun CalendarPanel(groups: Map<LocalDate, List<Log>>, month: YearMonth, today: LocalDate,
+private fun CalendarPanel(tracking: Tracking, month: YearMonth, today: LocalDate,
                           setMonth: (YearMonth) -> Unit, jump: (LocalDate) -> Unit) {
     val first = month.atDay(1)
     val offset = first.dayOfWeek.value - 1
-    val earliest = YearMonth.from(groups.keys.last())
+    val earliest = YearMonth.of(1, 1)
     Column(Modifier.padding(horizontal = 16.dp).clip(panel)
         .background(palette.surfaceContainer).padding(horizontal = 8.dp, vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -198,27 +229,23 @@ private fun CalendarPanel(groups: Map<LocalDate, List<Log>>, month: YearMonth, t
             Row(Modifier.fillMaxWidth()) {
                 repeat(7) { col ->
                     val date = first.plusDays((row * 7 + col - offset).toLong())
-                    val logs = groups[date].orEmpty()
+                    val day = tracking.day(date)
                     val valid = month == YearMonth.from(date)
+                    val enabled = valid && date <= today
                     Box(Modifier.weight(1f).heightIn(min = 54.dp).clip(chip)
                         .then(if (date == today) Modifier.background(palette.surface) else Modifier)
-                        .then(if (valid && logs.isNotEmpty()) Modifier.clickable { jump(date) } else Modifier)
-                        .semantics(mergeDescendants = true) {
-                            if (valid && logs.isNotEmpty()) contentDescription =
-                                date.format(format("MMMM d")) + ", ${logs.size} ${cigarettes(logs.size)}"
-                        }, contentAlignment = Alignment.Center) {
-                        if (valid && logs.isNotEmpty()) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(date.dayOfMonth.toString(), style = type.labelMedium)
-                                Spacer(Modifier.height(2.dp))
-                                Box(Modifier.background(palette.tertiary.copy(.12f), CircleShape)
-                                    .padding(horizontal = 8.dp, vertical = 1.dp)) {
-                                    Text(logs.size.toString(), style = type.labelSmall, color = palette.tertiary)
-                                }
+                        .then(if (enabled) Modifier.clickable { jump(date) } else Modifier)
+                        .clearAndSetSemantics {
+                            if (enabled) {
+                                contentDescription = day.spoken(today)
+                                onClick("Review day") { jump(date); true }
                             }
-                        } else if (valid) {
-                            Text(date.dayOfMonth.toString(), style = type.labelSmall,
-                                color = if (date > today) palette.outline else palette.onSurfaceVariant)
+                        }, contentAlignment = Alignment.Center) {
+                        if (valid) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(date.dayOfMonth.toString(), style = type.labelMedium,
+                                color = if (enabled) palette.onSurface else palette.outline)
+                            if (enabled) Text(day.symbol(today), style = type.labelSmall,
+                                color = if (day.confirmed || day.logs.isNotEmpty()) palette.tertiary else palette.outline)
                         }
                     }
                 }

@@ -8,13 +8,11 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-data class Entry(val id: Long, val millis: Long) {
+data class Entry(val id: Long, val millis: Long, val tag: String? = null) {
     fun local(zone: ZoneId): LocalDateTime = Instant.ofEpochMilli(millis).atZone(zone).toLocalDateTime()
 }
 
-data class Log(val entry: Entry, val time: LocalDateTime) {
-    val date: LocalDate get() = time.toLocalDate()
-}
+data class Log(val entry: Entry, val time: LocalDateTime, val date: LocalDate = time.toLocalDate())
 
 enum class Period(val title: String, val days: Long?) {
     Week("7 days", 7), Month("30 days", 30), All("All time", null)
@@ -24,16 +22,22 @@ fun List<Entry>.localLogs(zone: ZoneId) = map { Log(it, it.local(zone)) }
 
 // Input is newest first, from the database. Every boundary is a local calendar
 // date, including days of 23 or 25 hours. Gaps use elapsed time instead.
-class Insights(history: List<Log>, val today: LocalDate, period: Period) {
+class Insights(history: List<Log>, val today: LocalDate, period: Period, confirmed: Set<LocalDate> = emptySet()) {
     private val start = period.days?.let { today.minusDays(it - 1) }
-    private val first = history.lastOrNull()?.date?.coerceAtMost(today) ?: today
+    private val first = minOf(history.lastOrNull()?.date ?: today, confirmed.minOrNull() ?: today, today)
     val since: LocalDate = start?.coerceAtLeast(first) ?: first
     val logs = history.filter { it.date >= since && it.date <= today }
     val byDate = logs.groupBy { it.date }
     val total = logs.size
     internal val lifetimePacks = PackTally(history.size)
-    val days = if (history.isEmpty()) 0 else ChronoUnit.DAYS.between(since, today).toInt() + 1
-    val dailyAverage = if (days == 0) 0.0 else total.toDouble() / days
+    val days = if (history.isEmpty() && confirmed.isEmpty()) 0 else ChronoUnit.DAYS.between(since, today).toInt() + 1
+    val reviewed = confirmed.filterTo(mutableSetOf()) { it >= since && it < today }
+    val completedDays = period.days?.minus(1)?.toInt() ?: (days - 1).coerceAtLeast(0)
+    val unknownDays = completedDays - (reviewed + byDate.keys.filter { it < today }).size
+    val partialDays = byDate.keys.count { it < today && it !in reviewed }
+    val averageDays = if (reviewed.isEmpty()) byDate.keys else reviewed
+    val dailyAverage = if (averageDays.isEmpty()) 0.0 else averageDays.map { byDate[it]?.size ?: 0 }.average()
+    val averageLabel = if (reviewed.isEmpty()) "Per logged day" else "Per confirmed day"
     val hours = IntArray(24).apply { logs.forEach { this[it.time.hour]++ } }
     val peakHours = hours.maxOrNull()?.takeIf { it > 0 }?.let { max ->
         hours.indices.filter { hours[it] == max }

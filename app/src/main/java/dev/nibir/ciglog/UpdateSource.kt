@@ -76,17 +76,21 @@ internal fun latestUpdate(): UpdateRelease? = fetch(LATEST) { input ->
         require(text.length + n <= 512 * 1024)
         text.append(buffer, 0, n)
     }
-    val release = JSONObject(text.toString())
-    if (release.getBoolean("draft") || release.getBoolean("prerelease")) return@fetch null
+    parseUpdate(text.toString(), BuildConfig.VERSION_NAME)
+}
+
+internal fun parseUpdate(text: String, installed: String): UpdateRelease? {
+    val release = JSONObject(text)
+    if (release.getBoolean("draft") || release.getBoolean("prerelease")) return null
     val version = release.getString("tag_name").removePrefix("v")
-    if (!isNewer(version, BuildConfig.VERSION_NAME)) return@fetch null
+    if (!isNewer(version, installed)) return null
     val assets = release.getJSONArray("assets")
     val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.single {
         it.getString("name") == APK && it.getString("state") == "uploaded"
     }
     val highlights = release.optString("body").lineSequence().filter { it.startsWith("- ") }
         .take(3).map { it.drop(2).replace("**", "").take(220) }.toList()
-    UpdateRelease(version, apk.getLong("size"), apk.getString("digest"), highlights).also {
+    return UpdateRelease(version, apk.getLong("size"), apk.getString("digest"), highlights).also {
         require(apk.getString("browser_download_url") == it.url)
     }
 }

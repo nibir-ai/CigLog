@@ -31,7 +31,7 @@ fun SettingRow(mark: Mark, title: String, action: () -> Unit) {
 fun SettingsSheet(
     appearance: Int, haptics: Boolean, logs: List<Log>, zone: ZoneId,
     changeAppearance: (Int) -> Unit, changeHaptics: (Boolean) -> Unit, close: () -> Unit,
-    notify: (String) -> Unit, openUpdates: () -> Unit
+    notify: (String) -> Unit, openUpdates: () -> Unit, tools: TrackTools
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as CigLog
@@ -47,7 +47,7 @@ fun SettingsSheet(
                     requireNotNull(app.contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use { out ->
                         out.write("id,local_date,local_time,time_zone,utc_timestamp\r\n")
                         logs.asReversed().forEach { log ->
-                            out.write("${log.entry.id},${log.date},${log.time.toLocalTime()},$zone,${Instant.ofEpochMilli(log.entry.millis)}\r\n")
+                            out.write("${log.entry.id},${log.time.toLocalDate()},${log.time.toLocalTime()},$zone,${Instant.ofEpochMilli(log.entry.millis)}\r\n")
                         }
                     }
                 }
@@ -61,8 +61,18 @@ fun SettingsSheet(
     }
     Sheet(close) {
         Text("Settings", style = type.headlineMedium)
-        Spacer(Modifier.height(24.dp))
-        Text("Appearance", style = type.titleMedium)
+        SettingRow(Mark.Chart, "Stories and privacy") { tools.open(Panel.StorySettings) }
+        Section("Plan and support")
+        SettingRow(Mark.Heartbeat, if (tools.tracking.plan == null) "Cut down at my pace" else "My plan") { tools.open(Panel.Plan) }
+        SettingRow(Mark.Sun, "Quit support") { tools.open(Panel.Help) }
+        SettingRow(Mark.Chart, "Pack prices") { tools.open(Panel.Prices) }
+        Section("Day and reminders")
+        val minute = Reminders.minute(context)
+        val status = if (minute >= 0 && Reminders.allowed(context)) tools.time(minute) else "Off"
+        SettingRow(Mark.Clock, "Day starts ${tools.time(tools.tracking.clock.start)} · Check-in $status") {
+            tools.open(Panel.Preferences)
+        }
+        Section("Appearance and widgets")
         Spacer(Modifier.height(10.dp))
         ChoiceRow(listOf("System", "Light", "Dark"), appearance, changeAppearance)
         Spacer(Modifier.height(10.dp))
@@ -89,16 +99,29 @@ fun SettingsSheet(
                 style = type.bodyMedium, color = palette.onSurfaceVariant)
         }
         HorizontalDivider(color = palette.outlineVariant)
+        Section("Data and app updates")
+        SettingRow(Mark.Lock, "Backup and restore") { tools.open(Panel.Backup) }
+        SettingRow(Mark.History, "What’s new") { tools.open(Panel.WhatsNew) }
         SettingRow(Mark.Update, "App updates  ·  ${BuildConfig.VERSION_NAME}", openUpdates)
-        if (exporting) Working("Exporting log…") else SettingRow(Mark.Download, "Export log as CSV") { export.launch("CigLog-${LocalDate.now(zone)}.csv") }
+        val checked = context.getSharedPreferences("updates", android.content.Context.MODE_PRIVATE)
+            .getLong("last_check", 0)
+        val last = Instant.ofEpochMilli(checked).atZone(zone)
+        Note(if (checked == 0L) "Updates haven’t been checked yet." else
+            "Last check · ${last.toLocalDate().shortDate()} at ${tools.time(last.toLocalTime().minutes())}")
+        if (exporting) Working("Exporting log…") else SettingRow(Mark.Download, "Export entries only · CSV") { export.launch("CigLog-${LocalDate.now(zone)}.csv") }
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Glyph(Mark.Lock, 19.dp, palette.onSurfaceVariant)
             Spacer(Modifier.width(12.dp))
-            Text("Your log stays on this device. Uninstalling CigLog deletes it. Export a copy to keep it.",
+            Text("Your log stays on this device. Save a backup before uninstalling to keep your journal and plan.",
                 style = type.bodySmall, color = palette.onSurfaceVariant)
         }
         Spacer(Modifier.height(20.dp))
         Button(close, Modifier.fillMaxWidth().heightIn(min = 54.dp), colors = actionColors()) { Text("Done") }
     }
+}
+
+@Composable
+private fun Section(label: String) {
+    Text(label, Modifier.padding(top = 18.dp, bottom = 4.dp), style = type.titleSmall, color = palette.tertiary)
 }

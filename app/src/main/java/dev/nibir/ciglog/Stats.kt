@@ -48,41 +48,49 @@ fun ChoiceRow(labels: List<String>, selected: Int, choose: (Int) -> Unit) {
 }
 
 @Composable
-fun StatsScreen(stats: Insights, period: Period, military: Boolean, top: Dp, choose: (Period) -> Unit) {
+fun StatsScreen(stats: Insights, period: Period, military: Boolean, top: Dp, tools: TrackTools, choose: (Period) -> Unit) {
     Box(Modifier.fillMaxSize().padding(top = top), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 620.dp).fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(horizontal = gutter, vertical = 20.dp)) {
             Text("Stats", style = type.headlineLarge)
             Spacer(Modifier.height(16.dp))
+            StoryLinks(tools)
+            WeeklyCard(tools)
+            Spacer(Modifier.height(16.dp))
             ChoiceRow(Period.entries.map { it.title }, period.ordinal) { choose(Period.entries[it]) }
             Spacer(Modifier.height(24.dp))
-            if (stats.days > 0) {
-                val start = stats.since.format(format(if (stats.since.year != stats.today.year) "MMM d, yyyy" else "MMM d"))
-                Text(if (stats.days == 1) "Today" else "$start – Today", style = type.labelMedium,
-                    color = palette.onSurfaceVariant)
-            }
-            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1.05f)) {
+            val range = if (period == Period.All) "All time" else "${period.title} including today"
+            Text(range, style = type.titleMedium)
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
                     Text(stats.total.toString(), style = type.displayMedium)
-                    Text(cigarettes(stats.total), style = type.bodyMedium, color = palette.onSurfaceVariant)
+                    Text("Logged", style = type.bodyMedium)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(stats.dailyAverage.oneDecimal(), style = type.displayMedium)
-                    Text("per day", style = type.bodyMedium, color = palette.onSurfaceVariant)
+                    if (stats.reviewed.size >= 2) {
+                        Text(stats.dailyAverage.oneDecimal(), style = type.displayMedium)
+                        Text("Per confirmed day · ${stats.reviewed.size} days", style = type.bodyMedium)
+                    } else {
+                        Text(stats.todayCount.toString(), style = type.displayMedium)
+                        Text("Today so far", style = type.bodyMedium)
+                    }
                 }
             }
-
-            if (stats.total > 0) Text(packLabel(stats.total) + "  ·  ${PackTally.SIZE} per pack",
-                style = type.titleSmall, color = palette.onSurface)
-            stats.previousTotal?.let { previous ->
-                val change = stats.total - previous
-                val note = when {
-                    change < 0 -> "${-change} fewer than in the previous"
-                    change > 0 -> "$change more than in the previous"
-                    else -> "Same as the previous"
+            stats.reviewed.singleOrNull()?.let { date ->
+                val count = stats.byDate[date]?.size ?: 0
+                val name = if (date == stats.today.minusDays(1)) "Yesterday" else date.shortDate()
+                TextButton({ tools.showDay(date) }) {
+                    Text(if (count == 0) "$name · Confirmed smoke-free" else "$name · $count logged · Complete")
                 }
-                Text("$note ${period.days} days", style = type.bodyMedium, color = palette.primary)
             }
+            if (stats.reviewed.isEmpty()) Note("Confirm complete days to see a daily average.")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${stats.unknownDays} unknown · ${stats.partialDays} partial",
+                    Modifier.weight(1f), style = type.bodySmall, color = palette.onSurfaceVariant)
+                TextButton({ tools.open(Panel.Confirm) }) { Text("Review days") }
+            }
+            if (stats.total > 0) Note(packLabel(stats.total) + "  ·  ${PackTally.SIZE} per illustrated pack")
+            ContextAndCost(stats, tools)
             Spacer(Modifier.height(20.dp))
             HourChart(stats, military)
             if (stats.days == 0) {
@@ -104,6 +112,11 @@ fun StatsScreen(stats: Insights, period: Period, military: Boolean, top: Dp, cho
                             Text(n.toString(), style = type.titleLarge)
                         }
                     }
+                }
+                val counts = stats.logs.groupingBy { part(it.time.hour) }.eachCount()
+                val most = counts.values.maxOrNull()
+                counts.entries.singleOrNull { it.value == most }?.let {
+                    Note("${parts[it.key]} accounted for ${it.value} of ${stats.total} logs in this period.")
                 }
                 Spacer(Modifier.height(26.dp))
                 Text("By weekday", style = type.headlineSmall)
@@ -128,7 +141,9 @@ fun StatsScreen(stats: Insights, period: Period, military: Boolean, top: Dp, cho
                 Text("Patterns", style = type.headlineSmall)
                 Spacer(Modifier.height(6.dp))
                 Fact("Days with logs", "${stats.byDate.size} of ${stats.days}")
-                Fact("Days without logs", (stats.days - stats.byDate.size).toString())
+                Fact("Confirmed smoke-free", stats.reviewed.count { it !in stats.byDate }.toString())
+                Fact("Unknown days", stats.unknownDays.toString())
+                Fact("Partial days before today", stats.partialDays.toString())
                 Fact("Average gap within a day", stats.averageGapMinutes?.let(::duration) ?: "—")
                 val busiest = stats.busiestDay
                 if (busiest != null) {
@@ -140,7 +155,7 @@ fun StatsScreen(stats: Insights, period: Period, military: Boolean, top: Dp, cho
                 stats.logs.minByOrNull { it.time.toLocalTime() }?.let { Fact("Earliest time", it.time.format(time)) }
                 stats.logs.maxByOrNull { it.time.toLocalTime() }?.let { Fact("Latest time", it.time.format(time)) }
                 Spacer(Modifier.height(15.dp))
-                Text("Averages include days with no logs, starting with your first entry. Times use your phone’s current time zone.",
+                Text("Days start at ${tools.time(tools.tracking.clock.start)} in your phone’s current time zone.",
                     style = type.bodySmall, color = palette.onSurfaceVariant)
             }
             Spacer(Modifier.height(16.dp))

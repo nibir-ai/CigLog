@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.*
@@ -46,12 +47,18 @@ import java.util.Locale
 
 internal const val OPEN_TODAY = "dev.nibir.ciglog.OPEN_TODAY"
 
+internal const val PAUSE_SHORTCUT = "dev.nibir.ciglog.PauseShortcut"
+internal const val OPEN_PAUSE = "dev.nibir.ciglog.OPEN_PAUSE"
+
 class MainActivity : ComponentActivity() {
     private var widgetOpens by mutableIntStateOf(0)
 
+    private var pauseShortcut by mutableStateOf(false)
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.action == OPEN_TODAY) widgetOpens++
+        pauseShortcut = intent.action == OPEN_PAUSE && intent.component?.className == PAUSE_SHORTCUT
+        if (intent.action == OPEN_TODAY || pauseShortcut) widgetOpens++
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,8 +69,14 @@ class MainActivity : ComponentActivity() {
         // journal. A fresh launch creates the journal only after setup finishes.
         val needsSetup = !prefs.getBoolean("setup_finished", false) && !getDatabasePath(JOURNAL_FILE).exists()
         val app = application as CigLog
+        val releaseKey = "seen_release"
+        if (needsSetup) prefs.edit { putInt(releaseKey, BuildConfig.VERSION_CODE) }
+        val upgraded = !needsSetup && prefs.getInt(releaseKey,0) < BuildConfig.VERSION_CODE &&
+            intent.action != OPEN_TODAY && intent.action != OPEN_PAUSE
         app.feedback
-        val cold = !app.hasOpened && savedInstanceState == null && intent.action != OPEN_TODAY &&
+        Reminders.restoreIfMissing(this)
+        pauseShortcut = savedInstanceState == null && intent.action == OPEN_PAUSE && intent.component?.className == PAUSE_SHORTCUT
+        val cold = !pauseShortcut && !app.hasOpened && savedInstanceState == null && intent.action != OPEN_TODAY &&
             android.animation.ValueAnimator.areAnimatorsEnabled()
         app.hasOpened = true
         setContent {
@@ -93,7 +106,7 @@ class MainActivity : ComponentActivity() {
                         }
                         if (opening) Opening(ready = true, animate = true) { opening = false }
                     }
-                } else CigLogApp(app.journal, appearance, haptics, widgetOpens, opening, { opening = false }, changeAppearance, {
+                } else CigLogApp(app.journal, appearance, haptics, widgetOpens, pauseShortcut, upgraded, opening, { opening = false }, changeAppearance, {
                     haptics = it
                     prefs.edit { putBoolean("haptics", it) }
                 })
@@ -110,14 +123,23 @@ internal fun format(pattern: String): DateTimeFormatter = DateTimeFormatter.ofPa
 
 @Composable
 private fun CigLogApp(
-    journal: Journal, appearance: Int, haptics: Boolean, widgetOpens: Int, opening: Boolean, opened: () -> Unit,
+    journal: Journal, appearance: Int, haptics: Boolean, widgetOpens: Int, pauseShortcut: Boolean, upgraded: Boolean, opening: Boolean, opened: () -> Unit,
     changeAppearance: (Int) -> Unit, changeHaptics: (Boolean) -> Unit
 ) {
-    val entries by journal.entries.collectAsStateWithLifecycle()
+    val data by journal.state.collectAsStateWithLifecycle()
+    val entries = data?.entries
+    var sheets by rememberSaveable(widgetOpens) { mutableStateOf(listOf<Panel>()) }
+    val sheetState = rememberSaveableStateHolder()
+    val pageState = rememberSaveableStateHolder()
+    var selectedDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    var quickId by rememberSaveable { mutableLongStateOf(0) }
+    var addingFor by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    var starting by rememberSaveable(widgetOpens) { mutableStateOf(pauseShortcut) }
+    var saveError by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var zone by remember { mutableStateOf(ZoneId.systemDefault()) }
     var page by rememberSaveable(widgetOpens) { mutableStateOf(Page.Today) }
-    var settings by rememberSaveable(widgetOpens) { mutableStateOf(false) }
     var editing by rememberSaveable(widgetOpens) { mutableStateOf<Long?>(null) }
     var period by rememberSaveable { mutableStateOf(Period.Week) }
     var failed by remember { mutableStateOf(false) }
@@ -147,51 +169,130 @@ private fun CigLogApp(
         }
     }
 
+    // Wake at the exact end of duplicate protection, without a visible countdown.
+    val lastTime = entries?.firstOrNull()?.millis
+    LaunchedEffect(lastTime, lifecycle) {
+        if (lastTime == null) return@LaunchedEffect
+        lifecycle.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val remaining = lastTime + LOG_GAP_MS - System.currentTimeMillis()
+            if (remaining in 1..LOG_GAP_MS) {
+                delay(remaining)
+                now = System.currentTimeMillis()
+            }
+        }
+    }
+    val clock = DayClock(zone, data?.options?.start ?: 0)
+    val today = clock.day(now)
+    val tracking = remember(data, clock, today) { Tracking(data ?: JournalState(), clock, today) }
+    val logs = tracking.logs
+
     fun message(text: String, undo: (suspend Journal.() -> Unit)? = null) {
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
             val answer = snackbar.showSnackbar(text, if (undo == null) null else "Undo",
                 duration = SnackbarDuration.Short)
             if (answer == SnackbarResult.ActionPerformed && undo != null) {
-                feedback.undo()
+                if (!tracking.quiet) feedback.undo()
                 journal.perform(undo) { if (!it) message("Couldn’t undo. Check History.") }
             }
         }
     }
 
-    fun save(original: Entry?, at: Long?, live: Boolean = false) {
+    fun open(target: Panel?) {
+        if (target == null) {
+            sheets.lastOrNull()?.let { sheetState.removeState(it.name) }
+            sheets = sheets.dropLast(1)
+        } else if (target !in sheets) {
+            sheetState.removeState(target.name)
+            sheets = sheets + target
+        }
+    }
+
+    fun start(fromWidget: Boolean = false) {
+        sheets.forEach { sheetState.removeState(it.name) }
+        sheets = emptyList()
+        page = Page.Today
+        journal.perform({ startPause(fromWidget) }) { if (!it) message("Couldn’t start the pause. Please retry.") }
+    }
+    LaunchedEffect(starting, entries != null) {
+        if (starting && entries != null) {
+            starting = false
+            start(fromWidget = true)
+        }
+    }
+    fun save(original: Entry?, at: Long?, live: Boolean = false, tag: String? = null) {
+        if (saving) return
+        saving = true
+        saveError = false
+        val quick = sheets.lastOrNull()?.takeIf { it == Panel.Tag || it == Panel.Time }
         var added: Entry? = null
         journal.perform({
             when {
                 at == null -> remove(requireNotNull(original))
-                original == null -> added = add(at, live)
-                else -> edit(original, at)
+                original == null -> added = add(at, live, tag, if (live) tracking.data.openPause?.id else null)
+                else -> edit(original, at, tag)
             }
+        }, rejected = { reason ->
+            saving = false
+            message(reason)
         }) { ok ->
+            saving = false
             if (!ok) {
-                editing = null
-                message("Couldn’t save. Please try again.")
+                if (!live && editing != null) saveError = true
+                else message("Couldn’t save. Please try again.")
             } else {
                 now = System.currentTimeMillis()
-                editing = null
+                if (live) {
+                    if (!tracking.quiet) feedback.light()
+                    if (haptics) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                }
+                if (!live) {
+                    editing = null
+                    if (quick != null && sheets.lastOrNull() == quick) open(null)
+                }
                 when {
-                    original == null -> message("Cigarette logged") { remove(requireNotNull(added)) }
-                    at == null -> message("Entry deleted") { restore(original) }
-                    else -> message("Time updated") { edit(original, original.millis) }
+                    original == null -> {
+                        val stamp = requireNotNull(added).local(zone)
+                        val label = stamp.format(format(if (military) "HH:mm" else "h:mm a"))
+                        message("Logged at $label") { remove(requireNotNull(added)) }
+                    }
+                    at == null -> message("Entry deleted") { restore(original, tracking.data.entries) }
+                    else -> message(if (tag != original.tag && at == original.millis) "Context updated" else "Entry updated") {
+                        edit(original.copy(millis = at, tag = tag), original.millis, original.tag)
+                    }
                 }
             }
         }
     }
 
-    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-    val logs = remember(entries, zone) { entries.orEmpty().localLogs(zone) }
+    val tools = TrackTools(tracking, military, journal, ::open, { message(it) }, ::message,
+        edit = { id ->
+            addingFor = if (id == 0L && sheets.lastOrNull() == Panel.Day) selectedDate else null
+            saveError = false
+            editing = id
+        },
+        quick = { id, target -> quickId = id; open(target) },
+        remove = { save(it, null) },
+        showDay = { date -> selectedDate = date; open(Panel.Day) },
+        pause = { start() })
     val burn = remember(entries) { journal.burnFor(entries.orEmpty()) }
-    val week = remember(logs, today) { Insights(logs, today, Period.Week) }
-    val stats = remember(logs, today, period) {
-        if (period == Period.Week) week else Insights(logs, today, period)
+    val week = remember(tracking) { Insights(logs, today, Period.Week, tracking.confirmed) }
+    val stats = remember(tracking, period) {
+        if (period == Period.Week) week else Insights(logs, today, period, tracking.confirmed)
     }
     BackHandler(enabled = page != Page.Today) { page = Page.Today }
 
+    val storyPrefs = rememberStoryPrefs()
+    val context = LocalContext.current
+    var pendingNotes by rememberSaveable { mutableStateOf(upgraded) }
+    LaunchedEffect(pendingNotes,opening,data != null,widgetOpens) {
+        if (pendingNotes && !opening && data != null && widgetOpens==0 && sheets.isEmpty() &&
+            editing==null && data?.openPause==null && !failed) {
+            open(Panel.WhatsNew)
+            pendingNotes=false
+        }
+    }
+    CompositionLocalProvider(LocalStories provides storyPrefs) {
     Surface(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize().warmLight().windowInsetsPadding(
             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
@@ -220,19 +321,19 @@ private fun CigLogApp(
                                     fadeIn(tween(205, delayMillis = 60))) togetherWith
                                     (fadeOut(tween(120)) + slideOutHorizontally(tween(200)) { -sign * it / 10 })
                             }, label = "Page") { current ->
+                                pageState.SaveableStateProvider(current.name) {
                                 when (current) {
                                     Page.Today -> TodayScreen(week, burn, logs.firstOrNull()?.entry, now, military,
-                                        insetTop, wide, { settings = true }, { period = Period.Week; page = Page.Stats }) {
-                                        feedback.light()
-                                        if (haptics) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                                        insetTop, wide, tools, saving, { open(Panel.Settings) }, { page = Page.Stats }) {
                                         save(null, System.currentTimeMillis(), live = true)
                                     }
-                                    Page.Stats -> StatsScreen(stats, period, military, insetTop) { period = it }
-                                    Page.History -> HistoryScreen(logs, today, military, insetTop) { editing = it }
+                                    Page.Stats -> StatsScreen(stats, period, military, insetTop, tools) { period = it }
+                                    Page.History -> HistoryScreen(logs, today, military, insetTop, tools, tools.edit)
+                                }
                                 }
                             }
                         }
-                        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).widthIn(max = 440.dp)) { data ->
+                        if (sheets.isEmpty() && editing == null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).widthIn(max = 440.dp)) { data ->
                             Snackbar(data, shape = chip, containerColor = Color(0xff382a24),
                                 actionColor = Color(0xffffa478), contentColor = Color.White)
                         }
@@ -247,14 +348,48 @@ private fun CigLogApp(
     }
     val updates = viewModel<AppUpdates>()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { updates.checkIfDue() }
-    if (settings && !updates.visible) SettingsSheet(appearance, haptics, logs, zone, changeAppearance, changeHaptics,
-        { settings = false }, { message(it) }, { updates.visible = true })
-    if (updates.visible) UpdateSheet(updates)
-    editing?.let { id ->
-        val original = logs.find { it.entry.id == id }
-        if (id == 0L || original != null) EntrySheet(original, zone, military, { editing = null }) {
-            save(original?.entry, it)
+    CompositionLocalProvider(LocalSheetSnackbar provides snackbar) {
+        val selected = sheets.lastOrNull()
+        if (updates.visible) UpdateSheet(updates)
+        else if (data != null && editing == null && selected != null) {
+            sheetState.SaveableStateProvider(selected.name) {
+                when (selected) {
+                    Panel.WhatsNew -> {
+                        fun dismissNotes() {
+                            context.getSharedPreferences("preferences",Context.MODE_PRIVATE).edit {
+                                putInt("seen_release",BuildConfig.VERSION_CODE)
+                            }
+                            open(null)
+                        }
+                        WhatsNew(::dismissNotes,storyPrefs.enabled) {
+                            dismissNotes()
+                            open(Panel.Stories)
+                        }
+                    }
+                    Panel.Settings -> SettingsSheet(appearance, haptics, logs, zone, changeAppearance, changeHaptics,
+                        { open(null) }, { message(it) }, { updates.visible = true }, tools)
+                    Panel.Day -> DaySheet(tools, selectedDate ?: today)
+                    Panel.Tag, Panel.Time -> {
+                        val original = logs.find { it.entry.id == quickId }
+                        if (original == null) LaunchedEffect(quickId) { open(null) }
+                        else QuickSheet(tools, original, selected, saving) { at, tag -> save(original.entry, at, tag = tag) }
+                    }
+                    else -> TrackingSheet(selected, tools)
+                }
+            }
         }
+        editing?.let { id ->
+            val original = logs.find { it.entry.id == id }
+            if (data != null && id != 0L && original == null) LaunchedEffect(id) {
+                editing = null
+                if (!saving) message("This entry is no longer in History.")
+            }
+            else if (id == 0L || original != null) EntrySheet(original, zone, military, addingFor,
+                tracking, saving, saveError, { editing = null }) { at, tag ->
+                save(original?.entry, at, tag = tag)
+            }
+        }
+    }
     }
 }
 

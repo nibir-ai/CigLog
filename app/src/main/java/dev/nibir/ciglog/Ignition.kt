@@ -31,7 +31,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlin.math.*
 
 @Composable
-internal fun LogControl(burn: Burn?, log: () -> Unit) {
+internal fun LogControl(burn: Burn?, log: () -> Unit, label: String, enabled: Boolean, showButton: Boolean = true) {
     val resources = LocalResources.current
     val feedback = (LocalContext.current.applicationContext as CigLog).feedback
     val dark = isNight
@@ -64,12 +64,21 @@ internal fun LogControl(burn: Burn?, log: () -> Unit) {
     val scale by animateFloatAsState(if (pressed) .94f else 1f, label = "Tap response")
     Column(
         Modifier.widthIn(max = 320.dp).fillMaxWidth()
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = log),
+            .clickable(enabled = enabled, onClickLabel = label, interactionSource = interaction, indication = null, role = Role.Button, onClick = log),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Leave this layer unclipped so the plume can rise behind the time scale.
         Canvas(Modifier.fillMaxWidth().height(82.dp)) {
             renderer.draw(drawContext.canvas.nativeCanvas, size.width, size.height, seconds, burn)
+        }
+        if (!showButton) return@Column
+        if (!enabled) {
+            Row(Modifier.background(palette.surfaceVariant, CircleShape)
+                .heightIn(min = 49.dp).padding(horizontal = 24.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = type.labelLarge, color = palette.onSurfaceVariant)
+            }
+            return@Column
         }
         Row(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
             .background(Brush.verticalGradient(listOf(Ink(0xffff823f), Ink(0xfff2601e))), CircleShape)
@@ -78,7 +87,7 @@ internal fun LogControl(burn: Burn?, log: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Glyph(Mark.Plus, 20.dp, Ink(0xff241209), 2.5f)
             Spacer(Modifier.width(8.dp))
-            Text("Log cigarette", style = type.labelLarge, color = Ink(0xff241209))
+            Text(label, style = type.labelLarge, color = Ink(0xff241209))
         }
     }
 }

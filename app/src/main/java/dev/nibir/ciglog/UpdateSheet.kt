@@ -90,14 +90,22 @@ internal fun UpdateSheet(updates: AppUpdates) {
         Text(detail, Modifier.fillMaxWidth(), style = type.bodyMedium, textAlign = TextAlign.Center,
             color = palette.onSurfaceVariant)
         Spacer(Modifier.height(22.dp))
-        if (status is UpdateStatus.Available && status.release.highlights.isNotEmpty()) {
+        val highlights = when(status) {
+            is UpdateStatus.Available -> status.release.highlights
+            is UpdateStatus.Ready -> status.release.highlights
+            else -> emptyList()
+        }
+        if (highlights.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().background(palette.surfaceContainer, panel).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("What’s new", style = type.titleMedium)
-                status.release.highlights.forEach { line ->
-                    Row {
-                        Text("•  ", color = palette.tertiary)
-                        Text(line, style = type.bodySmall)
+                highlights.forEachIndexed { i,line ->
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Box(Modifier.size(30.dp).background(palette.primary.copy(.12f), CircleShape),
+                            contentAlignment=Alignment.Center) {
+                            Text("0${i+1}",style=type.labelMedium,color=palette.primary)
+                        }
+                        Text(line,Modifier.weight(1f).padding(start=12.dp),style=type.bodyMedium)
                     }
                 }
             }

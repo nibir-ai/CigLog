@@ -44,10 +44,10 @@ class InsightsTest {
         assertEquals("2 hours tied", data.peakLabel(true))
     }
 
-    @Test fun averageStartsOnFirstEntryAndIncludesZeroDays() {
+    @Test fun loggedDayAverageExcludesUnknownDays() {
         val data = week(log(2, 20), log(2, 20, 15), log(0, 10))
         assertEquals(3, data.days)
-        assertEquals(1.0, data.dailyAverage, 0.0)
+        assertEquals(1.5, data.dailyAverage, 0.0)
         assertEquals(listOf(20), data.peakHours)
         assertEquals(15L, data.averageGapMinutes)
     }

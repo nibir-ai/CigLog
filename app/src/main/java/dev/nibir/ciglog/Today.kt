@@ -19,6 +19,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.edit
+import android.content.Context
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.Lifecycle
@@ -36,7 +39,7 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun TodayScreen(
-    week: Insights, burn: Burn?, last: Entry?, now: Long, military: Boolean, top: Dp, wide: Boolean,
+    week: Insights, burn: Burn?, last: Entry?, now: Long, military: Boolean, top: Dp, wide: Boolean, tools: TrackTools, saving: Boolean,
     settings: () -> Unit, details: () -> Unit, log: () -> Unit
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().padding(top = top)) {
@@ -46,30 +49,71 @@ internal fun TodayScreen(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth().padding(start = 19.dp, end = 18.dp, top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.cat), null, Modifier.size(if (compact) 52.dp else 63.dp))
+                    CompanionCat(tools.tracking, now, if (compact) 52.dp else 63.dp)
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text("CigLog", style = display(26, 29))
-                        Text(week.today.format(format("EEEE, MMMM d")), style = type.bodySmall, color = palette.onSurfaceVariant)
+                        val start = tools.tracking.clock.start
+                        val dayLabel = if (start == 0) week.today.format(format("EEEE, MMMM d"))
+                            else "${week.today.format(format("EEE, MMM d"))} · from ${tools.time(start)}"
+                        Text(dayLabel, style = type.bodySmall, color = palette.onSurfaceVariant)
                     }
                     MarkButton(Mark.Gear, "Settings", true, settings)
                 }
                 Spacer(Modifier.height(spacing))
-                DailyView(week, last, now, compact, military)
-                LogControl(burn, log)
+                val t = tools.tracking
+                val pause = t.data.openPause
+                val tooClose = last?.near(now) == true ||
+                    (last != null && last.millis > now && t.data.entries.any { it.near(now) })
+                val enabled = !saving && !tooClose
+                val label = when {
+                    tooClose -> "Logged"
+                    saving -> "Saving…"
+                    else -> "Log cigarette"
+                }
+                if (pause != null) {
+                    PauseClock(pause, tools, label, enabled, log)
+                } else {
+                    DailyView(week, last, now, compact, military, t.quiet)
+                    if (t.active != null) {
+                        PlanLine(tools)
+                        Spacer(Modifier.height(8.dp))
+                        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = gutter)) {
+                            val stacked = maxWidth < 296.dp * LocalDensity.current.fontScale
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                maxItemsInEachRow = if (stacked) 1 else 2, modifier = Modifier.fillMaxWidth()) {
+                                val button = Modifier.weight(1f).heightIn(min = 50.dp)
+                                Button(tools.pause, button, colors = actionColors()) {
+                                    Text("Pause ${t.data.options.length} min")
+                                }
+                                FilledTonalButton(log, button, enabled = enabled) { Text(label) }
+                            }
+                        }
+                    }
+                    if (!t.quiet) LogControl(burn, log, label, enabled, showButton = t.active == null)
+                    else if (t.active == null) Box(Modifier.padding(horizontal = gutter)) {
+                        PrimaryAction(label, enabled, log)
+                    }
+                }
+                if (tooClose) Note(GAP_HINT)
+                if (pause == null && last != null) {
+                    val recent = now - last.millis in 0..QUICK_UNDO_MS
+                    if (week.todayCount > 0 || recent) RecentActions(last, tools, recent)
+                }
             }
         }
         if (wide) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { main() }
-                Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { WeekSummary(week, military, details) }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { WeekSummary(week, military, details, tools) }
             }
         } else {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
                 Column(Modifier.widthIn(max = 520.dp)) { main() }
                 Spacer(Modifier.height(spacing))
-                Box(Modifier.widthIn(max = 520.dp)) { WeekSummary(week, military, details) }
+                Column(Modifier.widthIn(max = 520.dp)) { WeekSummary(week, military, details, tools) }
                 Spacer(Modifier.height(3.dp))
             }
         }
@@ -77,7 +121,7 @@ internal fun TodayScreen(
 }
 
 @Composable
-private fun DailyView(week: Insights, last: Entry?, now: Long, compact: Boolean, military: Boolean) {
+private fun DailyView(week: Insights, last: Entry?, now: Long, compact: Boolean, military: Boolean, quiet: Boolean) {
     val times = remember(week) { week.byDate[week.today].orEmpty().map { it.hourPosition() } }
     var selection by remember(week) { mutableStateOf<Int?>(null) }
     var showLatest by remember(week) { mutableStateOf(false) }
@@ -103,7 +147,7 @@ private fun DailyView(week: Insights, last: Entry?, now: Long, compact: Boolean,
         val label = if (hour == null) "Today" else hourRange(hour, military)
         val since = when {
             showLatest && latest != null -> {
-                val date = if (latest.toLocalDate() == week.today) "Last at" else latest.format(format("MMM d"))
+                val date = if (last?.id == week.byDate[week.today]?.firstOrNull()?.entry?.id) "Last at" else latest.format(format("MMM d"))
                 date + " " + latest.format(format(if (military) "HH:mm" else "h:mm a"))
             }
             hour != null -> "of ${times.size} today"
@@ -127,7 +171,7 @@ private fun DailyView(week: Insights, last: Entry?, now: Long, compact: Boolean,
                 val completed = week.lifetimePacks.completed
                 val boxes = if (completed == 1) "1 complete box" else "$completed complete boxes"
                 contentDescription = "$label, $count ${cigarettes(count)}, $since. " +
-                    "$boxes all time, ${PackTally.SIZE} cigarettes per box."
+                    if (quiet) "" else "$boxes all time, ${PackTally.SIZE} cigarettes per box."
             }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(label, style = type.labelMedium, color = palette.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -149,8 +193,10 @@ private fun DailyView(week: Insights, last: Entry?, now: Long, compact: Boolean,
                                 letterSpacing = (-.055f * size).sp), maxLines = 1)
                         }
                     }
-                    Spacer(Modifier.width(diameter * .055f))
-                    PackBadge(week.lifetimePacks.completed, diameter * .23f)
+                    if (!quiet) {
+                        Spacer(Modifier.width(diameter * .055f))
+                        PackBadge(week.lifetimePacks.completed, diameter * .23f)
+                    }
                 }
                 Text(cigarettes(count), style = type.titleMedium, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(7.dp))
@@ -326,7 +372,8 @@ private fun Timeline(times: List<Float>, hour: Int?, military: Boolean, compact:
 }
 
 @Composable
-private fun WeekSummary(week: Insights, military: Boolean, details: () -> Unit) {
+private fun WeekSummary(week: Insights, military: Boolean, details: () -> Unit, tools: TrackTools) {
+    TodayStory(tools)
     val scale = LocalDensity.current.fontScale
     val colors = if (isNight) listOf(Color(0x6a513128), Color(0x89231c1a), Color(0x552d2320))
         else listOf(Color.White.copy(.62f), Color.White.copy(.41f))
@@ -347,13 +394,18 @@ private fun WeekSummary(week: Insights, military: Boolean, details: () -> Unit) 
                     LaunchedEffect(Unit) { visible = true }
                     val ratio by animateFloatAsState(if (visible) count.toFloat() / max else 0f,
                         tween(450, i * 45), label = "Day count")
+                    val day = tools.tracking.day(date)
                     Column(Modifier.weight(1f).fillMaxHeight().clearAndSetSemantics {
-                        contentDescription = date.format(format("EEEE, MMMM d")) + ", $count " + cigarettes(count)
+                        contentDescription = day.spoken(week.today)
                     }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                         Spacer(Modifier.weight(1.01f - ratio))
-                        Text(count.toString(), style = type.labelSmall, maxLines = 1)
+                        Text(day.symbol(week.today), style = type.labelSmall, maxLines = 1)
                         Spacer(Modifier.height(5.dp))
-                        CigaretteBar(count, Modifier.weight(.035f + ratio).width(12.dp))
+                        val bar = Modifier.weight(.035f + ratio).width(12.dp)
+                        if (tools.tracking.quiet) {
+                            val shade = if (count == 0) palette.outlineVariant else palette.tertiary
+                            Spacer(bar.background(shade, CircleShape))
+                        } else CigaretteBar(count, bar)
                         Spacer(Modifier.height(6.dp))
                         Text(date.dayOfWeek.name.take(1), style = type.labelSmall, color = palette.onSurfaceVariant)
                     }
@@ -361,11 +413,32 @@ private fun WeekSummary(week: Insights, military: Boolean, details: () -> Unit) 
             }
             VerticalDivider(Modifier.padding(horizontal = 14.dp).height(102.dp))
             Column(Modifier.weight(1f)) {
-                Text("Daily average", style = type.bodySmall, color = palette.onSurfaceVariant)
-                Text(week.dailyAverage.oneDecimal(), style = type.titleLarge)
+                Text(if (week.reviewed.size >= 2) "Per confirmed day" else "Total logged",
+                    style = type.bodySmall, color = palette.onSurfaceVariant)
+                Text(if (week.reviewed.size >= 2) week.dailyAverage.oneDecimal() else week.total.toString(),
+                    style = type.titleLarge)
                 Spacer(Modifier.height(13.dp))
                 Text("Peak hour", style = type.bodySmall, color = palette.onSurfaceVariant)
                 Text(week.peakLabel(military), style = type.titleMedium)
+            }
+        }
+        val plan = tools.tracking.plan
+        val prefs = LocalContext.current.getSharedPreferences("preferences", Context.MODE_PRIVATE)
+        var hidden by remember { mutableStateOf(prefs.getBoolean("hide_invite", false)) }
+        when {
+            plan?.paused == true -> TextButton({
+                tools.save("Plan resumed") { savePlan(plan.copy(from = week.today, paused = false,
+                    review = plan.review?.let { week.today.plusWeeks(1) })) }
+            }, Modifier.fillMaxWidth()) { Text("Resume plan") }
+            plan?.active == true -> TextButton({ tools.open(Panel.Plan) }, Modifier.fillMaxWidth()) { Text("Manage my plan") }
+            !hidden -> FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                TextButton({ tools.open(Panel.Plan) }) { Text("Cut down at my pace") }
+                TextButton(tools.pause) { Text("Try a pause") }
+                TextButton({
+                    hidden = true
+                    prefs.edit { putBoolean("hide_invite", true) }
+                    tools.notify("Find plans in Settings")
+                }) { Text("Hide") }
             }
         }
     }

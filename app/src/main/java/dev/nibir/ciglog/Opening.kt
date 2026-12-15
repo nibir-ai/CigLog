@@ -32,12 +32,12 @@ internal fun Opening(ready: Boolean, animate: Boolean, finished: () -> Unit) {
     val elapsed = remember { Animatable(0f) }
     val exit = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        if (animate) elapsed.animateTo(.56f, tween(560, easing = LinearEasing))
+        if (animate) elapsed.animateTo(.56f, tween(280, easing = LinearEasing))
         while (isActive && !currentReady) {
             if (!ValueAnimator.areAnimatorsEnabled()) delay(60)
             else elapsed.animateTo(elapsed.value + .08f, tween(80, easing = LinearEasing))
         }
-        if (animate || elapsed.value > .22f) exit.animateTo(1f, tween(185, easing = FastOutLinearInEasing))
+        if (animate || elapsed.value > .22f) exit.animateTo(1f, tween(105, easing = FastOutLinearInEasing))
         complete()
     }
     val smoke = remember { Smoke(true) }
@@ -45,7 +45,10 @@ internal fun Opening(ready: Boolean, animate: Boolean, finished: () -> Unit) {
         .background(Color(0xff171313))
         .pointerInput(Unit) {
             awaitPointerEventScope {
-                while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                while (true) {
+                    awaitPointerEvent().changes.forEach { it.consume() }
+                    if (currentReady) complete()
+                }
             }
         }
         .clearAndSetSemantics {
