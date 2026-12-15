@@ -3,7 +3,9 @@ package dev.nibir.ciglog
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,33 +24,57 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val light = lightColorScheme(
-    primary = Color(0xff211F1C), onPrimary = Color.White,
-    primaryContainer = Color(0xffE6E1D6), onPrimaryContainer = Color(0xff201E1A),
-    secondary = Color(0xff586571), secondaryContainer = Color(0xffE5E0D6),
-    onSecondaryContainer = Color(0xff211F1C), tertiary = Color(0xffBE3E18),
-    onTertiary = Color(0xffFFF9EF),
-    surface = Color(0xffF7F5EF), background = Color(0xffF7F5EF),
-    onSurface = Color(0xff191815), onBackground = Color(0xff191815),
-    onSurfaceVariant = Color(0xff615E57), surfaceVariant = Color(0xffE6E3DC),
-    surfaceContainer = Color(0xffECE9E1), surfaceContainerLow = Color(0xffF1EFE8),
-    surfaceContainerHigh = Color(0xffE6E3DA), surfaceContainerHighest = Color(0xffDEDAD1),
-    outline = Color(0xff827D73), outlineVariant = Color(0xffDAD6CC),
-    inverseSurface = Color(0xff24231F), inverseOnSurface = Color.White, inversePrimary = Color(0xffFF993D)
+    primary = Color(0xff161316), onPrimary = Color.White,
+    primaryContainer = Color(0xffe3dcd0), onPrimaryContainer = Color.Black,
+    secondary = Color(0xff717171), secondaryContainer = Color(0xffe3dcd0),
+    onSecondaryContainer = Color.Black, tertiary = Color(0xffad380b), onTertiary = Color.White,
+    surface = Color(0xffefece3), background = Color(0xffefece3),
+    onSurface = Color(0xff241d1b), onBackground = Color(0xff241d1b),
+    onSurfaceVariant = Color(0xff62564c), surfaceVariant = Color(0xffded8ce),
+    surfaceContainer = Color(0xffe7e1d7), surfaceContainerLow = Color(0xffede7de),
+    surfaceContainerHigh = Color(0xffe8e1d6), surfaceContainerHighest = Color(0xffe3dcd0),
+    outline = Color(0xff797979), outlineVariant = Color(0xffd6cbbd),
+    inverseSurface = Color(0xff232323), inverseOnSurface = Color.White, inversePrimary = Color.White
 )
 private val dark = darkColorScheme(
-    primary = Color(0xffF8F5ED), onPrimary = Color(0xff131210),
-    primaryContainer = Color(0xff302F2C), onPrimaryContainer = Color.White,
-    secondary = Color(0xff8A9AA7), secondaryContainer = Color(0xff2B2A27),
-    onSecondaryContainer = Color(0xffFAF6EE), tertiary = Color(0xffF56E25),
-    onTertiary = Color(0xff131210),
-    surface = Color(0xff10100F), background = Color(0xff10100F),
-    onSurface = Color(0xffF7F4EC), onBackground = Color(0xffF7F4EC),
-    onSurfaceVariant = Color(0xffB7B3AA), surfaceVariant = Color(0xff2B2A27),
-    surfaceContainer = Color(0xff1D1C1A), surfaceContainerLow = Color(0xff161614),
-    surfaceContainerHigh = Color(0xff242320), surfaceContainerHighest = Color(0xff32312D),
-    outline = Color(0xff89857C), outlineVariant = Color(0xff383631),
-    inverseSurface = Color(0xff302F2A), inverseOnSurface = Color.White, inversePrimary = Color(0xffFF993D)
+    primary = Color(0xfffffdf9), onPrimary = Color(0xff161316),
+    primaryContainer = Color(0xff453027), onPrimaryContainer = Color.White,
+    secondary = Color(0xff999999), secondaryContainer = Color(0xff3c2b24),
+    onSecondaryContainer = Color.White, tertiary = Color(0xffff783c), onTertiary = Color.Black,
+    surface = Color(0xff110d0c), background = Color(0xff110d0c),
+    onSurface = Color(0xfffffdf9), onBackground = Color(0xfffffdf9),
+    onSurfaceVariant = Color(0xffc9c0bb), surfaceVariant = Color(0xff342926),
+    surfaceContainer = Color(0xff2c2324), surfaceContainerLow = Color(0xff211918),
+    surfaceContainerHigh = Color(0xff352925), surfaceContainerHighest = Color(0xff453027),
+    outline = Color(0xff858585), outlineVariant = Color(0xff493932),
+    inverseSurface = Color(0xff453027), inverseOnSurface = Color.White, inversePrimary = Color.White
 )
+
+val panel = RoundedCornerShape(26.dp)
+val chip = RoundedCornerShape(16.dp)
+val orange = Color(0xffff6d29)
+
+@Composable
+fun Modifier.warmLight(): Modifier {
+    val night = isNight
+    return drawWithCache {
+        val radius = minOf(size.width * 1.26f, size.height * .78f)
+        val main = Brush.radialGradient(
+            0f to if (night) Color(0xaa903712) else Color(0x34eb5e28),
+            .5f to if (night) Color(0x53472214) else Color(0x14eb5e28),
+            1f to Color.Transparent,
+            center = Offset(-size.width * .13f, size.height * .37f), radius = radius.coerceAtLeast(1f)
+        )
+        val edge = Brush.radialGradient(
+            listOf(if (night) Color(0x523e241c) else Color(0x0f766754), Color.Transparent),
+            center = Offset(size.width, size.height * .84f), radius = radius.coerceAtLeast(1f)
+        )
+        onDrawBehind {
+            drawRect(main)
+            drawRect(edge)
+        }
+    }
+}
 
 @OptIn(ExperimentalTextApi::class)
 private val manrope = FontFamily(
@@ -61,23 +87,11 @@ private fun font(size: Int, height: Int, weight: Int, tracking: Float = 0f) =
     TextStyle(fontFamily = manrope, fontSize = size.sp, lineHeight = height.sp,
         fontWeight = FontWeight(weight), letterSpacing = tracking.sp, fontFeatureSettings = "tnum")
 
-@OptIn(ExperimentalTextApi::class)
-val editorial = FontFamily(
-    *listOf(500, 600, 700).map { weight ->
-        Font(R.font.editorial, FontWeight(weight), variationSettings = FontVariation.Settings(
-            FontVariation.weight(weight), FontVariation.Setting("opsz", 48f)))
-    }.toTypedArray()
-)
-
-private fun serif(size: Int, height: Int, weight: Int = 600, tracking: Float = -.5f) =
-    font(size, height, weight, tracking).copy(fontFamily = editorial, fontFeatureSettings = "lnum")
-
+fun display(size: Int, height: Int = size) = font(size, height, 700, -.042f * size)
 private val types = Typography(
-    displayLarge = serif(100, 105, 600, -3.8f), displayMedium = serif(56, 59, 600, -1.8f),
-    displaySmall = serif(40, 45, 600, -1.25f),
-    headlineLarge = serif(42, 48, 600, -1.1f), headlineMedium = serif(31, 37, 600, -.7f),
-    headlineSmall = serif(26, 32, 600, -.45f),
-    titleLarge = serif(23, 28, 600, -.3f), titleMedium = font(17, 24, 700, -.25f),
+    displayLarge = display(100, 110), displayMedium = display(52, 55), displaySmall = display(40, 44),
+    headlineLarge = display(40, 46), headlineMedium = display(31, 37), headlineSmall = display(26, 32),
+    titleLarge = display(23, 29), titleMedium = font(17, 24, 700, -.25f),
     titleSmall = font(15, 21, 700, -.1f),
     bodyLarge = font(16, 24, 500), bodyMedium = font(14, 21, 500), bodySmall = font(13, 18, 500),
     labelLarge = font(16, 22, 800, -.2f), labelMedium = font(14, 20, 700), labelSmall = font(12, 17, 700)

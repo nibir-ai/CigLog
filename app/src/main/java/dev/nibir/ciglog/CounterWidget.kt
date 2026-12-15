@@ -38,7 +38,7 @@ open class CounterWidget : AppWidgetProvider() {
                 app.tasks.launch {
                     try {
                         if (intent.action == LOG) {
-                            app.journal.add(now)
+                            app.journal.add(now, live = true)
                             app.feedback.light()
                         } else {
                             app.journal.refresh()
@@ -91,7 +91,8 @@ open class CounterWidget : AppWidgetProvider() {
                 val views = RemoteViews(app.packageName, if (wide) R.layout.widget_wide else R.layout.widget)
                 val size = if (wide) 380 else 205
                 val face = createBitmap(size, size)
-                DayDial(!wide).draw(android.graphics.Canvas(face), size.toFloat(), size/2f, size/2f, hours)
+                PixelClock().draw(android.graphics.Canvas(face), size.toFloat(), size/2f, size/2f,
+                    hours.firstOrNull() ?: 0f)
                 // Alternate the visible child instead of running a perpetual widget timer.
                 // A non-interactive refresh writes both so launcher reinflation is safe.
                 val child = count % 2

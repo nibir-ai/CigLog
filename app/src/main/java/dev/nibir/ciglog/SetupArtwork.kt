@@ -1,10 +1,8 @@
 package dev.nibir.ciglog
 
-import androidx.core.graphics.withScale
 import androidx.core.graphics.withTranslation
 import android.content.Context
 import android.graphics.*
-import android.text.format.DateFormat
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -19,7 +17,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import java.util.Date
 import kotlin.math.*
 
 private fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
@@ -27,40 +24,38 @@ private fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
 @Composable
 internal fun SetupArtwork(modifier: Modifier, position: () -> Float, wide: Boolean) {
     val context = LocalContext.current
-    val night = isNight
     val art = remember(context) { JournalScene(context) }
     val arrive = remember { Animatable(0f) }
     val width by animateFloatAsState(if (wide) 1f else 0f,
         spring(dampingRatio = .8f, stiffness = 210f), label = "Widget dimensions")
-    val time by produceState("" to 0f, context) {
-        val clock = DateFormat.getTimeFormat(context)
+    val time by produceState(0f, context) {
         while (true) {
             val now = System.currentTimeMillis()
             val local = java.time.LocalTime.now()
-            value = clock.format(Date(now)) to (local.hour + local.minute / 60f)
+            value = (local.hour + local.minute / 60f)
             delay(60_000 - now % 60_000)
         }
     }
     LaunchedEffect(Unit) { arrive.animateTo(1f, tween(1460, easing = LinearEasing)) }
     var unit by remember { mutableFloatStateOf(0f) }
     Box(modifier.onSizeChanged { unit = min(it.width, it.height) / 360f }.clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        // Each flower moves to its own band of the clock, then back out
+        // Each time-of-day sprite slips behind the clock, then back out
         // around the widget. All coordinates share a 360-unit artboard.
-        val flowers = remember { listOf(
-            floatArrayOf(-99f,-78f, 160f, 108f,59f, -93f,-64f, 145f),
-            floatArrayOf(88f,-88f, 144f, -50f,113f, 79f,-87f, 132f),
-            floatArrayOf(108f,68f, 129f, -124f,-10f, 91f,76f, 121f),
-            floatArrayOf(-96f,99f, 132f, 33f,-119f, -101f,71f, 120f)
+        val sprites = remember { listOf(
+            floatArrayOf(-99f,-78f, 73f, 108f,59f, -93f,-64f, 145f),
+            floatArrayOf(88f,-88f, 78f, -50f,113f, 79f,-87f, 132f),
+            floatArrayOf(108f,68f, 71f, -124f,-10f, 91f,76f, 121f),
+            floatArrayOf(-96f,99f, 69f, 33f,-119f, -101f,71f, 120f)
         ) }
-        flowers.forEachIndexed { i, f ->
-            Bloom(i, 128.dp, Modifier.graphicsLayer {
+        sprites.forEachIndexed { i, f ->
+            DayIcon(i, 128.dp, Modifier.graphicsLayer {
                 val scale = unit / density
                 val start = arrive.value.ease(.015f + i * .07f, .45f + i * .08f)
                 val inDial = position().ease(.03f + i * .04f, .79f + i * .045f)
                 val out = position().ease(1.16f + i * .046f, 1.83f + i * .046f)
                 val pop = start + .19f * sin(PI * start).toFloat()
                 val fromCover = mix(f[2], 0f, inDial) * pop
-                val diameter = mix(fromCover, f[7], out) + 18 * sin(out * PI).toFloat()
+                val diameter = mix(fromCover, f[7] * .52f, out) + 18 * sin(out * PI).toFloat()
                 translationX = mix(mix(f[0] * pop, f[3], inDial), f[5], out) * unit
                 translationY = mix(mix(f[1] * pop, f[4], inDial), f[6], out) * unit
                 rotationZ = (1 - start) * -84 + (inDial - out) * 85 + (i - 2) * 7f
@@ -70,7 +65,7 @@ internal fun SetupArtwork(modifier: Modifier, position: () -> Float, wide: Boole
         }
         Canvas(Modifier.fillMaxSize()) {
             art.draw(drawContext.canvas.nativeCanvas, size.width, size.height, position(),
-                arrive.value, width, time, night)
+                arrive.value, width, time)
         }
     }
 }
@@ -82,10 +77,10 @@ private class JournalScene(context: Context) {
     private val paper = BitmapFactory.decodeResource(context.resources, R.drawable.cigarette,
         BitmapFactory.Options().apply { inSampleSize = 2 })
     private val crop = Rect(159, 131, 1077, 226)
-    private val serif = context.resources.getFont(R.font.editorial)
+    private val wordmark = context.resources.getFont(R.font.jersey)
     private val bold = Typeface.DEFAULT_BOLD
-    private val dial = DayDial()
-    private val compact = DayDial(true)
+    private val dial = PixelClock()
+    private val cat = BitmapFactory.decodeResource(context.resources, R.drawable.cat)
     private val cover = LinearGradient(-97f, -118f, 86f, 123f,
         intArrayOf(0xff47443D.toInt(), 0xff23221F.toInt(), 0xff141412.toInt()), null, Shader.TileMode.CLAMP)
     private val binding = LinearGradient(-104f, 0f, -82f, 0f, intArrayOf(0xff827965.toInt(),
@@ -95,7 +90,7 @@ private class JournalScene(context: Context) {
         intArrayOf(0xff84331a.toInt(), 0xffd75a1e.toInt(), 0xffa43b14.toInt()), null, Shader.TileMode.CLAMP)
 
     fun draw(c: Canvas, w: Float, h: Float, page: Float, entrance: Float,
-             wide: Float, clock: Pair<String, Float>, dark: Boolean) = c.withTranslation(w/2, h/2) {
+             wide: Float, clock: Float) = c.withTranslation(w/2, h/2) {
         val unit = min(w, h) / 360f
         c.scale(unit, unit)
         val enter = entrance.ease(0f,.58f)
@@ -119,38 +114,31 @@ private class JournalScene(context: Context) {
                 widget(c, resize, wide)
             }
         }
-        // The cover stamp becomes the 24-hour dial, then the widget's + target.
-        val ring = mix(mix(74f, 307f, turn), mix(82f, 130f, wide), fold) + 15 * roll
-        val dx = mix(-14f, 0f, turn) + mix(44f, 71f, wide) * fold
+        // The cover stamp becomes the clock, then the widget's + target.
+        val ring = mix(mix(98f, 307f, turn), mix(82f, 130f, wide), fold) + 15 * roll
+        val dx = mix(-9f, 0f, turn) + mix(44f, 71f, wide) * fold
         val dy = mix(-48f, 0f, turn) - 29 * roll - 34 * sin(fold * PI).toFloat()
         c.translate(dx, dy)
         c.rotate((1 - turn) * angle + 42 * roll + 23 * sin(fold * PI).toFloat())
         val reveal = entrance.ease(.19f, .85f)
-        val detail = turn.ease(.36f, .72f) * (1 - fold * (1 - wide))
-        if (detail < 1f) compact.draw(c, ring, 0f, 0f, emptyList(), reveal = reveal * (1 - detail.ease(.1f,.95f)))
-        if (detail > 0f) dial.draw(c, ring, 0f, 0f, emptyList(), dark = dark || fold > .55f,
-            reveal = min(reveal, detail))
-        if (turn > .6f && fold < .45f) {
-            val show = turn.ease(.6f,1f) * (1 - fold.ease(0f,.45f))
-            c.withScale(show, show) {
-                val ink = if (dark) 0xfff7f4ec.toInt() else 0xff191815.toInt()
-                label(c, clock.first, 0f, 7f, if (clock.first.length > 6) 33f else 42f, ink, bold)
-                label(c, "Now", 0f, 35f, 20f, ink, serif)
-                // Point to the current minute, never invent an entry.
-                c.rotate(clock.second * 15f)
-                p.strokeCap = Paint.Cap.ROUND
-                p.strokeWidth = 3f
-                c.drawLine(0f, -94f, 0f, -105f, p)
-            }
+        val detail = turn.ease(.12f, .65f)
+        if (detail < 1f) {
+            val half = ring * reveal / 2
+            p.color = Color.WHITE
+            p.alpha = ((1 - detail) * 255).toInt()
+            c.drawBitmap(cat, null, RectF(-half, -half, half, half), p)
+            p.alpha = 255
         }
+        if (detail > 0f) dial.draw(c, ring * detail, 0f, 0f, clock - 3 * (1 - turn))
         if (fold > .6f) {
             val a = fold.ease(.6f,1f)
             val r = mix(16f, 23f, wide)
+            c.translate(ring * .32f, ring * .30f)
             c.scale(a,a)
             c.rotate(-90f * (1 - a))
-            p.color = 0xfffffaf2.toInt()
+            p.color = 0xffff6d29.toInt()
             c.drawCircle(0f, 0f, r, p)
-            p.color = 0xff191815.toInt()
+            p.color = Color.WHITE
             p.strokeCap = Paint.Cap.ROUND
             p.strokeWidth = r * .12f
             c.drawLine(-r*.41f,0f,r*.41f,0f,p)
@@ -184,7 +172,7 @@ private class JournalScene(context: Context) {
             c.drawRoundRect(-104f, y - 3f, -83f, y + 2f, 3f, 3f, p)
             p.shader = null
         }
-        label(c, "CigLog", -7f, 27f, 39f, 0xfffcf7e9.toInt(), serif)
+        label(c, "CigLog", -7f, 27f, 39f, 0xfffcf7e9.toInt(), wordmark)
         c.withTranslation(6f + 300f * (1 - entrance.ease(.28f,.79f)) + 80 * turn, 68f) {
             c.rotate(7f + 10 * (1 - entrance))
             p.color = 0x6c000000
@@ -211,7 +199,7 @@ private class JournalScene(context: Context) {
         val x = mix(-48f, -71f, wide)
         label(c, "0", x, mix(4f,-2f,wide), mix(35f,46f,wide), 0xfffffaf2.toInt(), bold)
         label(c, if (wide < .5f) "Today" else "cigarettes today", x, 24f, 14f, 0xffe8e3d8.toInt(), Typeface.DEFAULT)
-        if (wide > .5f) label(c, "No entries yet", x, 47f, 13f, 0xfff29a42.toInt(), Typeface.DEFAULT)
+        if (wide > .5f) label(c, "No entries yet", x, 47f, 13f, 0xffff8547.toInt(), Typeface.DEFAULT)
     }
 
     private fun shadow(c: Canvas, w: Float, h: Float, radius: Float) {

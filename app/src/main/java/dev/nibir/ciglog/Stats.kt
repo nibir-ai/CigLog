@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Modifier
@@ -28,13 +29,13 @@ import kotlin.math.roundToInt
 
 @Composable
 fun ChoiceRow(labels: List<String>, selected: Int, choose: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(palette.surfaceVariant)
+    Row(Modifier.fillMaxWidth().clip(panel).background(palette.surfaceVariant)
         .padding(4.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
         labels.forEachIndexed { index, label ->
             val active = selected == index
             val background by animateColorAsState(if (active) palette.primary else palette.surfaceVariant,
                 label = "Selected range")
-            Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(background)
+            Box(Modifier.weight(1f).clip(chip).background(background)
                 .selectable(active, role = Role.Tab) { choose(index) }
                 .heightIn(min = 48.dp).padding(vertical = 5.dp), contentAlignment = Alignment.Center) {
                 Text(label, style = type.labelMedium, textAlign = TextAlign.Center,
@@ -95,7 +96,7 @@ fun StatsScreen(stats: Insights, period: Period, military: Boolean, top: Dp, cho
                         val n = stats.hours.indices.filter { part(it) == i }.sumOf { stats.hours[it] }
                         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {},
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            Bloom(i, 47.dp)
+                            DayIcon(i, 35.dp)
                             Spacer(Modifier.height(6.dp))
                             Text(name, style = type.labelSmall, color = palette.onSurfaceVariant)
                             Text(n.toString(), style = type.titleLarge)
@@ -113,9 +114,9 @@ fun StatsScreen(stats: Insights, period: Period, military: Boolean, top: Dp, cho
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(day.getDisplayName(TextStyle.SHORT, Locale.ENGLISH), style = type.labelMedium,
                             modifier = Modifier.widthIn(min = 60.dp))
-                        Box(Modifier.weight(1f).height(11.dp).clip(CircleShape).background(palette.surfaceVariant)) {
-                            Box(Modifier.fillMaxHeight().fillMaxWidth(progress).clip(CircleShape)
-                                .background(if (count == max) palette.tertiary else palette.secondary))
+                        Box(Modifier.weight(1f).height(11.dp).background(palette.surfaceVariant)) {
+                            Box(Modifier.fillMaxHeight().fillMaxWidth(progress)
+                                .background(if (count == max) palette.primary else palette.secondary))
                         }
                         Text(count.toString(), style = type.labelMedium,
                             modifier = Modifier.padding(start = 12.dp).widthIn(min = 28.dp), textAlign = TextAlign.End)
@@ -161,9 +162,9 @@ private fun HourChart(stats: Insights, military: Boolean) {
     val max = stats.hours.maxOrNull()?.coerceAtLeast(1) ?: 1
     val focus = selected ?: stats.peakHours.firstOrNull() ?: 0
     val caption = if (selected == null) stats.peakLabel(military) else hourRange(focus, military)
-    val secondary = Color(0xffD1CCC0)
-    CompositionLocalProvider(LocalContentColor provides Color(0xffFAF8F1)) {
-    Column(Modifier.fillMaxWidth().background(Color(0xff191815), RoundedCornerShape(26.dp))
+    val secondary = Color(0xffcfcfcf)
+    CompositionLocalProvider(LocalContentColor provides Color(0xfffafafa)) {
+    Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xff49281c), Color(0xff1d1716), Color(0xff271d1a))), panel)
         .padding(horizontal = 18.dp, vertical = 17.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -199,17 +200,18 @@ private fun HourChart(stats: Insights, military: Boolean) {
                 val highlighted = selected?.let { hour == it } ?: (hour in stats.peakHours)
                 val ratio by animateFloatAsState(count.toFloat() / max, label = "Hourly count")
                 val color = when {
-                    count == 0 && !highlighted -> Color(0xff555148)
-                    selected != null && !highlighted -> spectrum(hour.toFloat(), dark = true).copy(.45f)
-                    else -> spectrum(hour.toFloat(), dark = true)
+                    count == 0 && !highlighted -> Color(0xff66544c)
+                    selected != null && !highlighted -> Color(0xff90776b)
+                    highlighted -> orange
+                    else -> Color(0xffb99f90)
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (highlighted) {
-                        Box(Modifier.size(5.dp).background(Color.White, CircleShape))
+                        Box(Modifier.size(5.dp).background(Color(0xffff8442), CircleShape))
                         Spacer(Modifier.height(4.dp))
                     }
                     Box(Modifier.fillMaxWidth().height(maxOf(5.dp, 85.dp * ratio))
-                        .clip(CircleShape).background(color))
+                        .clip(CircleShape).background(Brush.verticalGradient(listOf(color, color.copy(.35f)))))
                 }
             }
         }

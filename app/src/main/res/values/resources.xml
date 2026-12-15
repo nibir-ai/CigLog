@@ -5,17 +5,13 @@
     <string name="initial_count" translatable="false">0</string>
     <string name="today">Today</string>
     <string name="cigs_today">cigarettes today</string>
-    <string name="wide_name">CigLog • Daily dial</string>
-    <color name="pine">#191815</color>
+    <string name="wide_name">CigLog • Clock</string>
+    <color name="pine">#171313</color>
     <color name="ember">#FFFAF2</color>
-    <color name="sky">#F7F5EF</color>
+    <color name="sky">#EFECE3</color>
     <color name="dialogAccent">#A9360E</color>
-    <color name="dial_morning">#D8951C</color>
-    <color name="dial_midday">#F57313</color>
-    <color name="dial_evening">#D4402F</color>
-    <color name="dial_night">#708493</color>
     <color name="widget_text">#E8E3D8</color>
-    <color name="widget_latest">#F29A42</color>
+    <color name="widget_latest">#FF894D</color>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/sky</item>
         <item name="android:fontFamily">sans</item>

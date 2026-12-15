@@ -17,6 +17,8 @@ import androidx.compose.ui.geometry.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
@@ -48,7 +50,7 @@ class MainActivity : ComponentActivity() {
         (application as CigLog).feedback
         setContent {
             var firstRun by remember { mutableStateOf(needsSetup) }
-            var appearance by remember { mutableIntStateOf(prefs.getInt("appearance", 1)) }
+            var appearance by remember { mutableIntStateOf(prefs.getInt("appearance", 2)) }
             var haptics by remember { mutableStateOf(prefs.getBoolean("haptics", true)) }
             val night = when (appearance) {
                 1 -> false
@@ -135,12 +137,12 @@ private fun CigLogApp(
         }
     }
 
-    fun save(original: Entry?, at: Long?) {
+    fun save(original: Entry?, at: Long?, live: Boolean = false) {
         var added: Entry? = null
         journal.perform({
             when {
                 at == null -> remove(requireNotNull(original))
-                original == null -> added = add(at)
+                original == null -> added = add(at, live)
                 else -> edit(original, at)
             }
         }) { ok ->
@@ -161,6 +163,7 @@ private fun CigLogApp(
 
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
     val logs = remember(entries, zone) { entries.orEmpty().localLogs(zone) }
+    val burn = remember(entries) { journal.burnFor(entries?.firstOrNull()) }
     val week = remember(logs, today) { Insights(logs, today, Period.Week) }
     val stats = remember(logs, today, period) {
         if (period == Period.Week) week else Insights(logs, today, period)
@@ -168,7 +171,7 @@ private fun CigLogApp(
     BackHandler(enabled = page != Page.Today) { page = Page.Today }
 
     Surface(Modifier.fillMaxSize()) {
-        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(
+        BoxWithConstraints(Modifier.fillMaxSize().warmLight().windowInsetsPadding(
             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
         )) {
             val wide = maxWidth >= 680.dp
@@ -182,7 +185,7 @@ private fun CigLogApp(
                     }
                     Spacer(Modifier.weight(1f))
                 }
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
                         when {
                             failed -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -197,18 +200,21 @@ private fun CigLogApp(
                                     (fadeOut(tween(120)) + slideOutHorizontally(tween(200)) { -sign * it / 10 })
                             }, label = "Page") { current ->
                                 when (current) {
-                                    Page.Today -> TodayScreen(week, logs.size, logs.firstOrNull()?.entry, now, military,
+                                    Page.Today -> TodayScreen(week, burn, logs.firstOrNull()?.entry, now, military,
                                         insetTop, wide, { settings = true }, { period = Period.Week; page = Page.Stats }) {
                                         feedback.light()
                                         if (haptics) view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
-                                        save(null, System.currentTimeMillis())
+                                        save(null, System.currentTimeMillis(), live = true)
                                     }
                                     Page.Stats -> StatsScreen(stats, period, military, insetTop) { period = it }
                                     Page.History -> HistoryScreen(logs, today, military, insetTop) { editing = it }
                                 }
                             }
                         }
-                        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).widthIn(max = 540.dp))
+                        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).widthIn(max = 440.dp)) { data ->
+                            Snackbar(data, shape = chip, containerColor = Color(0xff382a24),
+                                actionColor = Color(0xffffa478), contentColor = Color.White)
+                        }
                     }
                     if (!wide) TabDock(page) { page = it }
 
@@ -231,19 +237,20 @@ private fun TabDock(page: Page, choose: (Page) -> Unit) {
     val position by animateFloatAsState(page.ordinal.toFloat(),
         spring(dampingRatio = .79f, stiffness = 470f), label = "Moving selection")
     val scale = LocalDensity.current.fontScale
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 9.dp)
-        .clip(CircleShape).background(Color(0xff1C1B18)).padding(6.dp)) {
+    BoxWithConstraints(Modifier.widthIn(max = 425.dp).fillMaxWidth().padding(horizontal = 25.dp, vertical = 10.dp)
+        .clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xff3b302d), Color(0xff211c1b))))
+        .border(1.dp, Color.White.copy(.12f), CircleShape).padding(6.dp)) {
         val labels = maxWidth / 3 > 94.dp * scale
         Row(Modifier.fillMaxWidth().selectableGroup().drawBehind {
             val w = size.width / 3
             val extra = kotlin.math.abs(kotlin.math.sin(position * Math.PI)).toFloat() * w * .11f
-            drawRoundRect(Color(0xffF7F5EF), Offset(position * w - extra, 0f),
-                Size(w + extra * 2, size.height), CornerRadius(size.height * .5f))
+            drawRoundRect(Brush.verticalGradient(listOf(Color(0xfff77533), Color(0xffd64609))),
+                Offset(position * w - extra, 0f), Size(w + extra * 2, size.height), CornerRadius(size.height / 2))
         }, verticalAlignment = Alignment.CenterVertically) {
             Page.entries.forEach { target ->
                 val active = page == target
                 val onPill = (1 - kotlin.math.abs(position - target.ordinal)).coerceIn(0f, 1f)
-                val tint = androidx.compose.ui.graphics.lerp(Color(0xffDEDAD1), Color(0xff191815),
+                val tint = androidx.compose.ui.graphics.lerp(Color(0xffc7c0bb), Color(0xffffffff),
                     ((onPill - .3f) / .4f).coerceIn(0f, 1f))
                 Row(Modifier.weight(1f).clip(CircleShape)
                     .semantics { if (!labels) contentDescription = target.label }

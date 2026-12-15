@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/cover.png" width="100%" alt="CigLog — One tap to log a cigarette. A day you can read at a glance.">
+  <img src="docs/images/cover.png" width="100%" alt="CigLog. One tap to log a cigarette. Your day at a glance.">
 </p>
 
 <p align="center">
@@ -11,11 +11,11 @@
 
 ## Your day, hour by hour
 
-Tap **Log cigarette** and the time is saved. The count rolls up, a brief spark lights the paper and a dot settles on the dial. Made a mistake? **Undo** takes it right back.
+Tap the cigarette or **Log cigarette** to save the time. The count updates immediately. Made a mistake? Tap **Undo**.
 
-<img src="docs/images/shots.png" width="100%" alt="Today’s dial, seven-day statistics and the history calendar on three Android screens">
+<img src="docs/images/shots.png" width="100%" alt="Today’s clock, seven-day statistics and the history calendar on three Android screens">
 
-[**Today**](docs/images/today.png) starts at midnight. Follow the colors through morning, midday, evening and night. Drag around the dial to inspect an hour.
+[**Today**](docs/images/today.png) shows your count since midnight. Tap the clock to see when you last logged. Drag the hands or slide along the timeline to check any hour. Lift your finger and the hands return to live time.
 
 [**Stats**](docs/images/stats.png) finds your peak hour and shows how your habits change over seven days, thirty days or all time. Every ten entries count as one pack.
 
@@ -24,21 +24,23 @@ Tap **Log cigarette** and the time is saved. The count rolls up, a brief spark l
 <details>
 <summary><b>See the tenth entry in motion</b></summary>
 
-<p align="center"><img src="docs/images/entry.gif" width="420" alt="A recording of the log button lighting up, then ten filters settling into a pack"></p>
+<p align="center"><img src="docs/images/entry.gif" width="420" alt="A cigarette lights, burns down and leaves a trail of smoke before a fresh one slides out of the pack"></p>
 
-The pack count carries across days. The animation stays inside the button, so you can keep reading your totals. Sound and haptics are optional.
+The paper burns down in 17.4 seconds. The last ash falls and a fresh cigarette slides out of the pack. Every tenth entry closes a numbered pack first. The pack count carries across days.
+
+You can log again at any point. Sound and haptics are optional.
 
 </details>
 
 <br>
 
-<img align="right" src="docs/images/widgets.png" width="26%" alt="Compact and daily dial widgets on the Android home screen">
+<img align="right" src="docs/images/widgets.png" width="26%" alt="Compact and clock widgets on the Android home screen">
 
 ## A tap from home
 
-Choose the **2×1** counter or the **4×2** daily dial during setup, in Settings or in Android’s widget picker.
+Choose the **2×1** counter or the **4×2** clock widget during setup, in Settings or in Android’s widget picker.
 
-Tap **+** to record a cigarette without opening the app. Tap the count to open your journal.
+Tap **+** to log without opening the app. Both counts roll forward and the hands show the latest entry today. Tap the count to open the journal and see any burn still in progress.
 
 ## Yours to keep
 
@@ -71,4 +73,4 @@ The signing script creates a private signing key under ~/.local/share/ciglog/sig
 
 </details>
 
-<sub>Real Android captures with sample entries. Built with Kotlin and Jetpack Compose. Set in <a href="MANROPE-LICENSE.txt">Manrope</a> and <a href="SERIF-LICENSE.txt">Source Serif 4</a>.</sub>
+<sub>Real Android captures with sample entries. Built with Kotlin and Jetpack Compose. Set in <a href="MANROPE-LICENSE.txt">Manrope</a> and <a href="JERSEY-LICENSE.txt">Jersey 10</a>.</sub>

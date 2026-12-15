@@ -8,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -86,7 +85,7 @@ fun HistoryScreen(logs: List<Log>, today: LocalDate, military: Boolean, top: Dp,
                         itemsIndexed(day, key = { _, item -> item.entry.id }) { index, item ->
                             Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Edit entry") { edit(item.entry.id) }
                                 .padding(horizontal = gutter, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Bloom(part(item.time.hour), 35.dp)
+                                DayIcon(part(item.time.hour), 26.dp)
                                 Spacer(Modifier.width(14.dp))
                                 Text(item.time.format(time), Modifier.weight(1f), style = type.titleMedium)
                                 val previous = day.getOrNull(index + 1)
@@ -178,7 +177,7 @@ private fun CalendarPanel(groups: Map<LocalDate, List<Log>>, month: YearMonth, t
     val first = month.atDay(1)
     val offset = first.dayOfWeek.value - 1
     val earliest = YearMonth.from(groups.keys.last())
-    Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(26.dp))
+    Column(Modifier.padding(horizontal = 16.dp).clip(panel)
         .background(palette.surfaceContainer).padding(horizontal = 8.dp, vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (month > earliest) MarkButton(Mark.Back, "Previous month") { setMonth(month.minusMonths(1)) }
@@ -200,7 +199,7 @@ private fun CalendarPanel(groups: Map<LocalDate, List<Log>>, month: YearMonth, t
                     val date = first.plusDays((row * 7 + col - offset).toLong())
                     val logs = groups[date].orEmpty()
                     val valid = month == YearMonth.from(date)
-                    Box(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(15.dp))
+                    Box(Modifier.weight(1f).heightIn(min = 54.dp).clip(chip)
                         .then(if (date == today) Modifier.background(palette.surface) else Modifier)
                         .then(if (valid && logs.isNotEmpty()) Modifier.clickable { jump(date) } else Modifier)
                         .semantics(mergeDescendants = true) {
@@ -209,8 +208,12 @@ private fun CalendarPanel(groups: Map<LocalDate, List<Log>>, month: YearMonth, t
                         }, contentAlignment = Alignment.Center) {
                         if (valid && logs.isNotEmpty()) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                DaySymbol(logs.map { it.hourPosition() }, 31.dp)
-                                Text(date.dayOfMonth.toString(), style = type.labelSmall)
+                                Text(date.dayOfMonth.toString(), style = type.labelMedium)
+                                Spacer(Modifier.height(2.dp))
+                                Box(Modifier.background(palette.tertiary.copy(.12f), CircleShape)
+                                    .padding(horizontal = 8.dp, vertical = 1.dp)) {
+                                    Text(logs.size.toString(), style = type.labelSmall, color = palette.tertiary)
+                                }
                             }
                         } else if (valid) {
                             Text(date.dayOfMonth.toString(), style = type.labelSmall,

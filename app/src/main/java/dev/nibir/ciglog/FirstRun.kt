@@ -6,7 +6,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,7 +38,7 @@ internal fun FirstRun(appearance: Int, changeAppearance: (Int) -> Unit, finish: 
     }
     BackHandler(enabled = page > 0) { move(page - 1) }
     Surface(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().warmLight().safeDrawingPadding(), contentAlignment = Alignment.Center) {
             Column(Modifier.widthIn(max = 540.dp).fillMaxSize()) {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).heightIn(min = 56.dp),
                     contentAlignment = Alignment.Center) {
@@ -77,7 +76,7 @@ internal fun FirstRun(appearance: Int, changeAppearance: (Int) -> Unit, finish: 
                     val titles = if (short) listOf("One tap.", "Your day.", "Home widget.") else listOf("One tap,\none entry.", "Your day,\nhour by hour.", "Log right\nfrom home.")
                     val details = listOf(
                         "Tap “Log cigarette” to save the time. You can undo a tap right away.",
-                        "Each dot marks a cigarette on a 24-hour dial. Stats shows when you smoke most.",
+                        "Tap the clock for your last entry. Slide along the timeline to check any hour.",
                         "Tap the + to log without opening the app. Tap the count to see your day."
                     )
                     Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
@@ -108,7 +107,7 @@ internal fun FirstRun(appearance: Int, changeAppearance: (Int) -> Unit, finish: 
                                             Text(PIN_INSTRUCTIONS, style = type.titleSmall,
                                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                                         } else {
-                                            ChoiceRow(listOf("Compact  2 × 1", "Daily dial  4 × 2"),
+                                            ChoiceRow(listOf("Compact  2 × 1", "Clock  4 × 2"),
                                                 if (wide) 1 else 0) { wide = it == 1 }
                                         }
                                     }
@@ -133,7 +132,7 @@ internal fun FirstRun(appearance: Int, changeAppearance: (Int) -> Unit, finish: 
                         }
                     }
                 }, modifier = Modifier.fillMaxWidth().padding(horizontal = gutter, vertical = 12.dp)
-                    .heightIn(min = 62.dp), shape = CircleShape,
+                    .heightIn(min = 62.dp), shape = panel,
                     colors = ButtonDefaults.buttonColors(containerColor = palette.onSurface, contentColor = palette.surface)) {
                     Text(when {
                         pin -> "Add widget"

@@ -69,3 +69,19 @@ click(lid, .043, .75, .011, 393)
 click(lid, .047, .53, .014, 206)
 click(lid, .072, .1, .007, 526)
 write('lid', lid, .36)
+
+# A short cardboard hinge and the soft scrape of paper on foil.
+slide = [0.] * int(.66*RATE)
+click(slide, .02, .31, .008, 538)
+click(slide, .054, .1, .007, 1139)
+lo = mid = high = 0.
+for i in range(len(slide)):
+    t = i / RATE
+    friction = rng.uniform(-1, 1)
+    lo += .058*(friction-lo)
+    mid += .19*(friction-mid)
+    high += .55*(friction-high)
+    u = max(0., min(1., (t-.105)/.49))
+    pressure = sin(u*pi)**1.7 * (.72 + .14*sin(41*t) + .08*sin(107*t))
+    slide[i] += pressure*(.89*(mid-lo) + .20*(high-mid))
+write('slide', slide, .19)

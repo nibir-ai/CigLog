@@ -9,10 +9,10 @@
             android:layout_height="wrap_content" android:animateFirstView="false"
             android:inAnimation="@anim/roll_in" android:outAnimation="@anim/roll_out">
             <TextView android:id="@+id/count" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/initial_count" android:textColor="@color/ember" android:textSize="44sp" android:textStyle="bold"
+            android:text="@string/initial_count" android:textColor="@color/ember" android:textSize="56sp" android:fontFamily="@font/jersey"
             android:includeFontPadding="false" android:maxLines="1"/>
             <TextView android:id="@+id/count_second" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/initial_count" android:textColor="@color/ember" android:textSize="44sp" android:textStyle="bold"
+            android:text="@string/initial_count" android:textColor="@color/ember" android:textSize="56sp" android:fontFamily="@font/jersey"
             android:includeFontPadding="false" android:maxLines="1"/>
         </ViewFlipper>
         <TextView android:id="@+id/unit" android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -31,7 +31,7 @@
             <ImageView android:importantForAccessibility="no" android:id="@+id/ring_second" android:layout_width="match_parent" android:layout_height="match_parent"
             android:layout_gravity="center" android:src="@drawable/widget_ring" android:paddingVertical="12dp"/>
         </ViewFlipper>
-        <ImageView android:importantForAccessibility="no" android:layout_width="46dp" android:layout_height="46dp" android:layout_gravity="center"
+        <ImageView android:importantForAccessibility="no" android:layout_width="46dp" android:layout_height="46dp" android:layout_gravity="bottom|end" android:layout_marginBottom="5dp"
             android:src="@drawable/widget_plus"/>
     </FrameLayout>
 </LinearLayout>

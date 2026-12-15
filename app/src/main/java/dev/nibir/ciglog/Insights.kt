@@ -87,3 +87,11 @@ fun packLabel(total: Int): String {
     val label = if (full == 1) "1 pack" else "$full packs"
     return if (loose == 0) label else "$label + $loose loose"
 }
+
+// Resolve a twelve-hour clock angle into the nearest minute of a 24-hour day.
+internal fun dialMinute(previous: Int, x: Float, y: Float): Int {
+    val angle = kotlin.math.atan2(x.toDouble(), -y.toDouble())
+    val minute = Math.round(angle * 360 / Math.PI).toInt()
+    val delta = Math.floorMod(minute - previous + 360, 720) - 360
+    return Math.floorMod(previous + delta, 1440)
+}

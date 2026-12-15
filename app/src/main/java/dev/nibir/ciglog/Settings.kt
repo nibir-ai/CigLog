@@ -78,7 +78,7 @@ fun SettingsSheet(
             showInstructions = !requestWidget(context, widget)
         }
         SettingRow(Mark.Widget, "Compact widget · 2 × 1") { pin(CounterWidget::class.java) }
-        SettingRow(Mark.Clock, "Daily dial widget · 4 × 2") { pin(WideWidget::class.java) }
+        SettingRow(Mark.Clock, "Clock widget · 4 × 2") { pin(WideWidget::class.java) }
         if (showInstructions) {
             Text(PIN_INSTRUCTIONS,
                 style = type.bodyMedium, color = palette.onSurfaceVariant)

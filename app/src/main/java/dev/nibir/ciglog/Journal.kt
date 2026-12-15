@@ -5,7 +5,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import android.os.SystemClock
 import android.util.Log as AndroidLog
+import androidx.core.content.edit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,6 +39,20 @@ private class Database(context: Context) : SQLiteOpenHelper(context, JOURNAL_FIL
 class Journal(private val app: CigLog) {
     private val db = Database(app)
     private val mutex = Mutex()
+    private val prefs = app.getSharedPreferences("preferences", Context.MODE_PRIVATE)
+
+    // A widget can start the burn before an activity exists. Keep only an ID
+    // and animation metadata, so the journal remains the source of truth.
+    internal fun burnFor(latest: Entry?): Burn? {
+        if (latest == null || latest.id != prefs.getLong("burn_id", -1L)) return null
+        val burn = Burn(latest.id, prefs.getLong("burn_start", 0L), prefs.getInt("burn_pack", 0))
+        val elapsed = SystemClock.elapsedRealtime() - burn.startMs
+        if (elapsed < 0 || elapsed >= burn.finishAt * 1000) return null
+        // Reject a stale elapsed-time reading after a reboot or timestamp edit.
+        if (kotlin.math.abs(System.currentTimeMillis() - latest.millis - elapsed) > 2000) return null
+        return burn
+    }
+
     private val snapshot = MutableStateFlow<List<Entry>?>(null)
     val entries = snapshot.asStateFlow()
 
@@ -59,7 +75,10 @@ class Journal(private val app: CigLog) {
             .onFailure { AndroidLog.w("CigLog", "Widget refresh failed", it) }
     }
 
-    private suspend fun <T> change(block: SQLiteDatabase.() -> T): T = withContext(Dispatchers.IO) {
+    private suspend fun <T> change(
+        onCommit: (T, Int) -> Unit = { _, _ -> },
+        block: SQLiteDatabase.() -> T
+    ): T = withContext(Dispatchers.IO) {
         mutex.withLock {
             val database = db.writableDatabase
             database.beginTransaction()
@@ -72,13 +91,23 @@ class Journal(private val app: CigLog) {
             } finally {
                 database.endTransaction()
             }
+            onCommit(result, updated.size)
             snapshot.value = updated
             updateWidgets(animate = true)
             result
         }
     }
 
-    suspend fun add(at: Long) = change {
+    suspend fun add(at: Long, live: Boolean = false): Entry = change(onCommit = { added, count ->
+        if (live) {
+            val burn = Burn.start(added.id, SystemClock.elapsedRealtime(), count)
+            prefs.edit {
+                putLong("burn_id", burn.entryId)
+                putLong("burn_start", burn.startMs)
+                putInt("burn_pack", burn.pack)
+            }
+        }
+    }) {
         val id = insertOrThrow("entries", null, ContentValues().apply { put("time_ms", at) })
         Entry(id, at)
     }

@@ -30,6 +30,7 @@ class Feedback(private val app: CigLog) {
     private val ignition = pool.load(app, R.raw.ignite, 1)
     private val undo = pool.load(app, R.raw.undo, 1)
     private val lid = pool.load(app, R.raw.lid, 1)
+    private val slide = pool.load(app, R.raw.slide, 1)
 
     @Synchronized private fun play(id: Int) {
         if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL ||
@@ -45,5 +46,6 @@ class Feedback(private val app: CigLog) {
 
     fun light() = play(ignition)
     fun undo() = play(undo)
+    fun drawFromPack() = play(slide)
     fun closePack() = play(lid)
 }
