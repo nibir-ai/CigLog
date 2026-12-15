@@ -87,12 +87,12 @@ private class JournalScene(context: Context) {
     private val dial = DayDial()
     private val compact = DayDial(true)
     private val cover = LinearGradient(-97f, -118f, 86f, 123f,
-        intArrayOf(0xff434248.toInt(), 0xff222125.toInt(), 0xff141316.toInt()), null, Shader.TileMode.CLAMP)
+        intArrayOf(0xff47443D.toInt(), 0xff23221F.toInt(), 0xff141412.toInt()), null, Shader.TileMode.CLAMP)
     private val binding = LinearGradient(-104f, 0f, -82f, 0f, intArrayOf(0xff827965.toInt(),
         0xffffe7bb.toInt(), 0xffac9171.toInt(), 0xfffff8e7.toInt(), 0xff97816d.toInt()),
         null, Shader.TileMode.CLAMP)
     private val band = LinearGradient(63f, 0f, 76f, 0f,
-        intArrayOf(0xff9d8bca.toInt(), 0xffdacafa.toInt(), 0xffb4a2e5.toInt()), null, Shader.TileMode.CLAMP)
+        intArrayOf(0xff84331a.toInt(), 0xffd75a1e.toInt(), 0xffa43b14.toInt()), null, Shader.TileMode.CLAMP)
 
     fun draw(c: Canvas, w: Float, h: Float, page: Float, entrance: Float,
              wide: Float, clock: Pair<String, Float>, dark: Boolean) = c.withTranslation(w/2, h/2) {
@@ -133,7 +133,7 @@ private class JournalScene(context: Context) {
         if (turn > .6f && fold < .45f) {
             val show = turn.ease(.6f,1f) * (1 - fold.ease(0f,.45f))
             c.withScale(show, show) {
-                val ink = if (dark) 0xfffaf9f6.toInt() else 0xff17161b.toInt()
+                val ink = if (dark) 0xfff7f4ec.toInt() else 0xff191815.toInt()
                 label(c, clock.first, 0f, 7f, if (clock.first.length > 6) 33f else 42f, ink, bold)
                 label(c, "Now", 0f, 35f, 20f, ink, serif)
                 // Point to the current minute, never invent an entry.
@@ -148,9 +148,9 @@ private class JournalScene(context: Context) {
             val r = mix(16f, 23f, wide)
             c.scale(a,a)
             c.rotate(-90f * (1 - a))
-            p.color = 0xfffffaf0.toInt()
+            p.color = 0xfffffaf2.toInt()
             c.drawCircle(0f, 0f, r, p)
-            p.color = 0xff19181b.toInt()
+            p.color = 0xff191815.toInt()
             p.strokeCap = Paint.Cap.ROUND
             p.strokeWidth = r * .12f
             c.drawLine(-r*.41f,0f,r*.41f,0f,p)
@@ -159,7 +159,7 @@ private class JournalScene(context: Context) {
     }
 
     private fun book(c: Canvas, entrance: Float, turn: Float) {
-        val ink = 0xff151417.toInt()
+        val ink = 0xff171614.toInt()
         shadow(c, 94f, 119f, 15f)
         p.color = ink
         c.drawRoundRect(-94f, -116f, 95f, 120f, 15f, 15f, p)
@@ -177,7 +177,7 @@ private class JournalScene(context: Context) {
         p.style = Paint.Style.FILL
         repeat(12) { i ->
             val y = -100f + i * 17f
-            p.color = 0xff0a090d.toInt()
+            p.color = 0xff0a0907.toInt()
             c.drawCircle(-84f, y, 4.2f, p)
             c.drawRoundRect(-103f, y - 1f, -83f, y + 4f, 3f, 3f, p)
             p.shader = binding
@@ -198,7 +198,7 @@ private class JournalScene(context: Context) {
         p.shader = band
         c.drawRoundRect(63f, -124f, 76f, 114f, 2f, 2f, p)
         p.shader = null
-        p.color = 0x30241a31
+        p.color = 0x30211306
         p.strokeWidth = .55f
         repeat(116) { i -> c.drawLine(63f, -121f + 2 * i, 76f, -121f + 2 * i, p) }
     }
@@ -206,16 +206,16 @@ private class JournalScene(context: Context) {
     private fun widget(c: Canvas, width: Float, wide: Float) {
         val h = mix(52f, 81f, wide)
         shadow(c, width/2, h, 28f)
-        p.color = 0xff19181b.toInt()
+        p.color = 0xff191815.toInt()
         c.drawRoundRect(-width/2, -h, width/2, h, 28f, 28f, p)
         val x = mix(-48f, -71f, wide)
         label(c, "0", x, mix(4f,-2f,wide), mix(35f,46f,wide), 0xfffffaf2.toInt(), bold)
-        label(c, if (wide < .5f) "Today" else "cigarettes today", x, 24f, 14f, 0xffe9e3f3.toInt(), Typeface.DEFAULT)
-        if (wide > .5f) label(c, "No entries yet", x, 47f, 13f, 0xffc5b8ff.toInt(), Typeface.DEFAULT)
+        label(c, if (wide < .5f) "Today" else "cigarettes today", x, 24f, 14f, 0xffe8e3d8.toInt(), Typeface.DEFAULT)
+        if (wide > .5f) label(c, "No entries yet", x, 47f, 13f, 0xfff29a42.toInt(), Typeface.DEFAULT)
     }
 
     private fun shadow(c: Canvas, w: Float, h: Float, radius: Float) {
-        p.color = 0x060d031d
+        p.color = 0x06170d03
         repeat(14) { i ->
             val d = i * .87f
             c.drawRoundRect(-w - d, -h - d + 9, w + d, h + d + 9, radius + d, radius + d, p)

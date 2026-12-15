@@ -1,9 +1,9 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <group android:pivotX="54" android:pivotY="54" android:rotation="-15">
-        <path android:pathData="M68,12A44,44 0,0 1,96,40" android:strokeWidth="14" android:strokeLineCap="round" android:strokeColor="#AB9FFF"/>
-        <path android:pathData="M96,68A44,44 0,0 1,68,96" android:strokeWidth="14" android:strokeLineCap="round" android:strokeColor="#8FE7B2"/>
-        <path android:pathData="M40,96A44,44 0,0 1,12,68" android:strokeWidth="14" android:strokeLineCap="round" android:strokeColor="#FFCF66"/>
-        <path android:pathData="M12,40A44,44 0,0 1,40,12" android:strokeWidth="14" android:strokeLineCap="round" android:strokeColor="#FF89A4"/>
+        <path android:pathData="M68,12A44,44 0,0 1,96,40" android:strokeWidth="14" android:strokeLineCap="round" android:strokeColor="@color/dial_night"/>
+        <path android:pathData="M96,68A44,44 0,0 1,68,96" android:strokeWidth="14" android:strokeLineCap="round" android:strokeColor="@color/dial_morning"/>
+        <path android:pathData="M40,96A44,44 0,0 1,12,68" android:strokeWidth="14" android:strokeLineCap="round" android:strokeColor="@color/dial_midday"/>
+        <path android:pathData="M12,40A44,44 0,0 1,40,12" android:strokeWidth="14" android:strokeLineCap="round" android:strokeColor="@color/dial_evening"/>
     </group>
 </vector>

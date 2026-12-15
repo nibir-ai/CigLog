@@ -22,32 +22,32 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val light = lightColorScheme(
-    primary = Color(0xff282536), onPrimary = Color.White,
-    primaryContainer = Color(0xffEAE6F8), onPrimaryContainer = Color(0xff15131A),
-    secondary = Color(0xff6E59C8), secondaryContainer = Color(0xffEEEAF9),
-    onSecondaryContainer = Color(0xff191629), tertiary = Color(0xffEE674A),
-    onTertiary = Color(0xff1C1B21),
-    surface = Color(0xffFBF8F1), background = Color(0xffFBF8F1),
-    onSurface = Color(0xff17161B), onBackground = Color(0xff17161B),
-    onSurfaceVariant = Color(0xff66636C), surfaceVariant = Color(0xffEBEAE9),
-    surfaceContainer = Color(0xffEEECED), surfaceContainerLow = Color(0xffF5F4F2),
-    surfaceContainerHigh = Color(0xffEBEAEB), surfaceContainerHighest = Color(0xffE6E4E6),
-    outline = Color(0xff87838B), outlineVariant = Color(0xffE0DFDF),
-    inverseSurface = Color(0xff242328), inverseOnSurface = Color.White, inversePrimary = Color(0xffC7BAFF)
+    primary = Color(0xff211F1C), onPrimary = Color.White,
+    primaryContainer = Color(0xffE6E1D6), onPrimaryContainer = Color(0xff201E1A),
+    secondary = Color(0xff586571), secondaryContainer = Color(0xffE5E0D6),
+    onSecondaryContainer = Color(0xff211F1C), tertiary = Color(0xffBE3E18),
+    onTertiary = Color(0xffFFF9EF),
+    surface = Color(0xffF7F5EF), background = Color(0xffF7F5EF),
+    onSurface = Color(0xff191815), onBackground = Color(0xff191815),
+    onSurfaceVariant = Color(0xff615E57), surfaceVariant = Color(0xffE6E3DC),
+    surfaceContainer = Color(0xffECE9E1), surfaceContainerLow = Color(0xffF1EFE8),
+    surfaceContainerHigh = Color(0xffE6E3DA), surfaceContainerHighest = Color(0xffDEDAD1),
+    outline = Color(0xff827D73), outlineVariant = Color(0xffDAD6CC),
+    inverseSurface = Color(0xff24231F), inverseOnSurface = Color.White, inversePrimary = Color(0xffFF993D)
 )
 private val dark = darkColorScheme(
-    primary = Color(0xffF9F8F5), onPrimary = Color(0xff101012),
-    primaryContainer = Color(0xff252529), onPrimaryContainer = Color.White,
-    secondary = Color(0xffB69AFC), secondaryContainer = Color(0xff222225),
-    onSecondaryContainer = Color(0xffF8F6FB), tertiary = Color(0xffFF936A),
-    onTertiary = Color(0xff131316),
-    surface = Color(0xff080809), background = Color(0xff080809),
-    onSurface = Color(0xffFAF9F6), onBackground = Color(0xffFAF9F6),
-    onSurfaceVariant = Color(0xffABA9B2), surfaceVariant = Color(0xff222225),
-    surfaceContainer = Color(0xff18181B), surfaceContainerLow = Color(0xff121214),
-    surfaceContainerHigh = Color(0xff202024), surfaceContainerHighest = Color(0xff29292E),
-    outline = Color(0xff87868C), outlineVariant = Color(0xff2B2A30),
-    inverseSurface = Color(0xff28282C), inverseOnSurface = Color.White, inversePrimary = Color(0xffC7BAFF)
+    primary = Color(0xffF8F5ED), onPrimary = Color(0xff131210),
+    primaryContainer = Color(0xff302F2C), onPrimaryContainer = Color.White,
+    secondary = Color(0xff8A9AA7), secondaryContainer = Color(0xff2B2A27),
+    onSecondaryContainer = Color(0xffFAF6EE), tertiary = Color(0xffF56E25),
+    onTertiary = Color(0xff131210),
+    surface = Color(0xff10100F), background = Color(0xff10100F),
+    onSurface = Color(0xffF7F4EC), onBackground = Color(0xffF7F4EC),
+    onSurfaceVariant = Color(0xffB7B3AA), surfaceVariant = Color(0xff2B2A27),
+    surfaceContainer = Color(0xff1D1C1A), surfaceContainerLow = Color(0xff161614),
+    surfaceContainerHigh = Color(0xff242320), surfaceContainerHighest = Color(0xff32312D),
+    outline = Color(0xff89857C), outlineVariant = Color(0xff383631),
+    inverseSurface = Color(0xff302F2A), inverseOnSurface = Color.White, inversePrimary = Color(0xffFF993D)
 )
 
 @OptIn(ExperimentalTextApi::class)

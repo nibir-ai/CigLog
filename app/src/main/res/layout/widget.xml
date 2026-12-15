@@ -9,14 +9,14 @@
             android:layout_height="wrap_content" android:animateFirstView="false"
             android:inAnimation="@anim/roll_in" android:outAnimation="@anim/roll_out">
             <TextView android:id="@+id/count" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/initial_count" android:textColor="#FFFAF2" android:textSize="30sp" android:textStyle="bold"
+            android:text="@string/initial_count" android:textColor="@color/ember" android:textSize="30sp" android:textStyle="bold"
             android:includeFontPadding="false" android:maxLines="1"/>
             <TextView android:id="@+id/count_second" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/initial_count" android:textColor="#FFFAF2" android:textSize="30sp" android:textStyle="bold"
+            android:text="@string/initial_count" android:textColor="@color/ember" android:textSize="30sp" android:textStyle="bold"
             android:includeFontPadding="false" android:maxLines="1"/>
         </ViewFlipper>
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/today" android:textColor="#E9E3F3" android:textSize="13sp"
+            android:text="@string/today" android:textColor="@color/widget_text" android:textSize="13sp"
             android:includeFontPadding="false" android:maxLines="1"/>
     </LinearLayout>
     <FrameLayout android:id="@+id/log" android:layout_width="0dp" android:layout_weight="1"

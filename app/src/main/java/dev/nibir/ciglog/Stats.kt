@@ -161,9 +161,9 @@ private fun HourChart(stats: Insights, military: Boolean) {
     val max = stats.hours.maxOrNull()?.coerceAtLeast(1) ?: 1
     val focus = selected ?: stats.peakHours.firstOrNull() ?: 0
     val caption = if (selected == null) stats.peakLabel(military) else hourRange(focus, military)
-    val secondary = Color(0xffC6C3CA)
-    CompositionLocalProvider(LocalContentColor provides Color(0xffFBFAF6)) {
-    Column(Modifier.fillMaxWidth().background(Color(0xff1A191C), RoundedCornerShape(26.dp))
+    val secondary = Color(0xffD1CCC0)
+    CompositionLocalProvider(LocalContentColor provides Color(0xffFAF8F1)) {
+    Column(Modifier.fillMaxWidth().background(Color(0xff191815), RoundedCornerShape(26.dp))
         .padding(horizontal = 18.dp, vertical = 17.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -199,9 +199,9 @@ private fun HourChart(stats: Insights, military: Boolean) {
                 val highlighted = selected?.let { hour == it } ?: (hour in stats.peakHours)
                 val ratio by animateFloatAsState(count.toFloat() / max, label = "Hourly count")
                 val color = when {
-                    count == 0 && !highlighted -> Color(0xff4B484F)
-                    selected != null && !highlighted -> spectrum(hour.toFloat()).copy(.45f)
-                    else -> spectrum(hour.toFloat())
+                    count == 0 && !highlighted -> Color(0xff555148)
+                    selected != null && !highlighted -> spectrum(hour.toFloat(), dark = true).copy(.45f)
+                    else -> spectrum(hour.toFloat(), dark = true)
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (highlighted) {

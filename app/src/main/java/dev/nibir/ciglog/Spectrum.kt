@@ -18,14 +18,29 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.Dp
 import kotlin.math.*
 
-private val startColors = listOf(0xff8eebd6, 0xffffe986, 0xffffaca4, 0xffd6aeff).map { Color(it) }
-private val endColors = listOf(0xff96d886, 0xffffaf54, 0xffff77ae, 0xff889fff).map { Color(it) }
+// Morning brass, midday orange, evening ember, night steel. Use richer
+// values against paper and brighter ones against the widget and dark UI.
+private class Band(val start: Color, val end: Color)
+private val onPaper = listOf(
+    Band(Color(0xffbd7f12), Color(0xffac6807)),
+    Band(Color(0xffdf590e), Color(0xffca430c)),
+    Band(Color(0xffc73527), Color(0xff961c21)),
+    Band(Color(0xff586777), Color(0xff34414f))
+)
+private val onInk = listOf(
+    Band(Color(0xffd8951c), Color(0xffc38210)),
+    Band(Color(0xfff57313), Color(0xffdf5411)),
+    Band(Color(0xffcc3b2a), Color(0xffe24a34)),
+    Band(Color(0xff647483), Color(0xff8296a6))
+)
+private fun bands(dark: Boolean) = if (dark) onInk else onPaper
 private val boundaries = listOf(5, 11, 16, 21, 29)
-fun spectrum(hour: Float): Color {
+fun spectrum(hour: Float, dark: Boolean): Color {
     val h = hour.mod(24f)
     val k = part(h.toInt())
     val t = if (h < 5f) h + 24 else h
-    return lerp(startColors[k], endColors[k], (t - boundaries[k]) / (boundaries[k+1] - boundaries[k]))
+    val band = bands(dark)[k]
+    return lerp(band.start, band.end, (t - boundaries[k]) / (boundaries[k+1] - boundaries[k]))
 }
 
 fun part(hour: Int) = when (hour) {
@@ -50,20 +65,24 @@ class DayDial(private val compact: Boolean = false) {
         "M19 14A8.4 8.4 0 0 1 9.5 4A8.6 8.6 0 1 0 19 14Z M17 3V9M14 6H20"
     ).map { androidx.compose.ui.graphics.vector.PathParser().parsePathString(it).toPath().asAndroidPath() }
     private val arc = android.graphics.RectF(-140f, -140f, 140f, 140f)
-    private val shaders = (0..3).map { i ->
+    private fun gradients(colors: List<Band>) = colors.mapIndexed { i, band ->
         val a = boundaries[i] * PI / 12
         val b = boundaries[i+1] * PI / 12
         LinearGradient(140 * sin(a).toFloat(), -140 * cos(a).toFloat(),
             140 * sin(b).toFloat(), -140 * cos(b).toFloat(),
-            startColors[i].toArgb(), endColors[i].toArgb(), Shader.TileMode.CLAMP)
+            band.start.toArgb(), band.end.toArgb(), Shader.TileMode.CLAMP)
     }
+
+    private val darkShaders = gradients(onInk)
+    private val lightShaders = gradients(onPaper)
 
     fun draw(
         canvas: Canvas, width: Float, centerX: Float, centerY: Float, hours: List<Float>,
         phase: Float = 1f, dark: Boolean = true, selected: Float? = null, reveal: Float = 1f
     ) = canvas.withTranslation(centerX, centerY) {
-        val ink = if (dark) 0xff080809.toInt() else 0xfffaf9f5.toInt()
-        val paper = if (dark) 0xfffcfbf7.toInt() else 0xff16151a.toInt()
+        val shaders = if (dark) darkShaders else lightShaders
+        val ink = if (dark) 0xff10100f.toInt() else 0xfff7f5ef.toInt()
+        val paper = if (dark) 0xfffffbf3.toInt() else 0xff191815.toInt()
         canvas.scale(width / 336f, width / 336f)
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeJoin = Paint.Join.ROUND
@@ -85,11 +104,11 @@ class DayDial(private val compact: Boolean = false) {
                 val growth = min(1f, sweepFraction * 3.8f)
                 canvas.scale(growth, growth)
                 paint.style = Paint.Style.FILL
-                paint.color = startColors[i].toArgb()
+                paint.color = bands(dark)[i].start.toArgb()
                 canvas.drawCircle(0f, 0f, 18.4f, paint)
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 1.95f
-                paint.color = 0xff19171c.toInt()
+                paint.color = if (i < 2) 0xff171410.toInt() else 0xfffffbf3.toInt()
                 canvas.translate(-12f, -12f)
                 canvas.drawPath(icons[i], paint)
             }
@@ -100,8 +119,8 @@ class DayDial(private val compact: Boolean = false) {
                 for (i in 0 until 96) {
                     val major = i % 4 == 0
                     paint.strokeWidth = if (major) 1.8f else 1.1f
-                    paint.color = if (major) (if (dark) 0xff94919c else 0xff8b8983).toInt()
-                        else (if (dark) 0xff47454a else 0xffd4d1c9).toInt()
+                    paint.color = if (major) (if (dark) 0xffaaa598 else 0xff858077).toInt()
+                        else (if (dark) 0xff57554d else 0xffcfcac0).toInt()
                     canvas.drawLine(0f, -112f, 0f, if (major) -106f else -109.5f, paint)
                     canvas.rotate(3.75f)
                 }
@@ -125,7 +144,7 @@ class DayDial(private val compact: Boolean = false) {
                 paint.color = paper
                 canvas.drawCircle(x, y, (if (compact) 7.5f else 7.8f) + pop, paint)
                 if (!compact) {
-                    paint.color = spectrum(hour).toArgb()
+                    paint.color = spectrum(hour, dark).toArgb()
                     canvas.drawCircle(x, y, 5.3f + pop, paint)
                 }
             }
@@ -141,11 +160,13 @@ class DayDial(private val compact: Boolean = false) {
 // The same four silhouettes identify stretches of the day throughout the journal.
 @Composable
 fun Bloom(kind: Int, size: Dp, modifier: Modifier = Modifier) {
+    val dark = isNight
+    val band = bands(dark)[kind]
     Canvas(modifier.size(size)) {
         scale(this.size.width / 100f, pivot = Offset.Zero) {
             val hue = hues[kind]
-            val fill = Brush.verticalGradient(listOf(lerp(spectrum(hue - 1f), Color.White, .24f),
-                spectrum(hue), endColors[kind]), 0f, 100f)
+            val fill = Brush.verticalGradient(listOf(band.start,
+                spectrum(hue, dark), band.end), 0f, 100f)
             val c = Offset(50f, 50f)
             when (kind) {
                 0 -> {

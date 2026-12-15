@@ -232,18 +232,18 @@ private fun TabDock(page: Page, choose: (Page) -> Unit) {
         spring(dampingRatio = .79f, stiffness = 470f), label = "Moving selection")
     val scale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 9.dp)
-        .clip(CircleShape).background(Color(0xff19181B)).padding(6.dp)) {
+        .clip(CircleShape).background(Color(0xff1C1B18)).padding(6.dp)) {
         val labels = maxWidth / 3 > 94.dp * scale
         Row(Modifier.fillMaxWidth().selectableGroup().drawBehind {
             val w = size.width / 3
             val extra = kotlin.math.abs(kotlin.math.sin(position * Math.PI)).toFloat() * w * .11f
-            drawRoundRect(Color(0xffFBF8F1), Offset(position * w - extra, 0f),
+            drawRoundRect(Color(0xffF7F5EF), Offset(position * w - extra, 0f),
                 Size(w + extra * 2, size.height), CornerRadius(size.height * .5f))
         }, verticalAlignment = Alignment.CenterVertically) {
             Page.entries.forEach { target ->
                 val active = page == target
                 val onPill = (1 - kotlin.math.abs(position - target.ordinal)).coerceIn(0f, 1f)
-                val tint = androidx.compose.ui.graphics.lerp(Color(0xffE1DFE4), Color(0xff171619),
+                val tint = androidx.compose.ui.graphics.lerp(Color(0xffDEDAD1), Color(0xff191815),
                     ((onPill - .3f) / .4f).coerceIn(0f, 1f))
                 Row(Modifier.weight(1f).clip(CircleShape)
                     .semantics { if (!labels) contentDescription = target.label }

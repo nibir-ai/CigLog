@@ -51,8 +51,8 @@ fun LogControl(total: Int, log: () -> Unit) {
         },
         shape = RoundedCornerShape(26.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (isNight) Ink(0xff252429) else Ink(0xff18171A),
-            contentColor = Ink(0xffFCFAF6)),
+            containerColor = if (isNight) Ink(0xff292824) else Ink(0xff191815),
+            contentColor = Ink(0xffFFFBF3)),
         contentPadding = PaddingValues(start = 19.dp, end = 10.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).heightIn(min = 80.dp)
     ) {

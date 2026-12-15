@@ -148,6 +148,7 @@ private fun ClockFace(week: Insights, last: Entry?, now: Long, diameter: Dp, mil
 @Composable
 fun DaySymbol(times: List<Float>, diameter: Dp) {
     val outline = palette.outlineVariant
+    val night = isNight
     val scale = LocalDensity.current.fontScale
     Box(Modifier.size(diameter), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
@@ -161,8 +162,8 @@ fun DaySymbol(times: List<Float>, diameter: Dp) {
                 val angle = 360f / sorted.size
                 sorted.forEachIndexed { i, hour ->
                     val gap = if (times.size == 1) 0f else minOf(22f, angle * .41f)
-                    val tint = spectrum(hour)
-                    drawArc(Brush.linearGradient(listOf(lerp(tint, Color.White, .35f), tint)),
+                    val tint = spectrum(hour, night)
+                    drawArc(Brush.linearGradient(listOf(lerp(tint, Color.Black, if (night) .035f else .12f), tint)),
                         -90 + i * angle + gap / 2, angle - gap, false, Offset(inset, inset), area, style = stroke)
                 }
             }
@@ -172,7 +173,7 @@ fun DaySymbol(times: List<Float>, diameter: Dp) {
     }
 }
 
-private val cardInk: Color @Composable get() = if (isNight) palette.onSurface else Color(0xff19171E)
+private val cardInk: Color @Composable get() = palette.onSurface
 
 @Composable
 private fun WeekSummary(week: Insights, military: Boolean, details: () -> Unit) {
@@ -182,14 +183,11 @@ private fun WeekSummary(week: Insights, military: Boolean, details: () -> Unit) 
     val peak = week.peakHours.singleOrNull()
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp)
     val night = isNight
-    val weekFill = if (night) Color(0xff24232E) else Color(0xffDFDAFF)
-    val detail = if (night) Color(0xffC4BDD7) else Color(0xff4B4363)
-    val hue = peak?.let { spectrum(it.toFloat()) } ?: Color(0xffFFCD65)
-    val fill = when {
-        night -> lerp(palette.surfaceContainer, hue, .105f)
-        peak == null -> Color(0xffFFE1A2)
-        else -> lerp(hue, Color.White, .38f)
-    }
+    val weekFill = if (night) Color(0xff22211E) else Color(0xffE6E2D9)
+    val detail = if (night) Color(0xffC5C0B5) else Color(0xff57534B)
+    val hue = peak?.let { spectrum(it.toFloat(), night) } ?: Color(0xffDC5817)
+    val fill = lerp(Color(0xff141310), hue, if (night) .21f else .36f)
+    val peakInk = Color(0xffFFFBF3)
     val height = 181.dp + 55.dp * (scale - 1f).coerceAtLeast(0f)
     Row(Modifier.padding(horizontal = 18.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.weight(1.48f).height(height).clip(shape).background(weekFill)
@@ -223,14 +221,14 @@ private fun WeekSummary(week: Insights, military: Boolean, details: () -> Unit) 
         Box(Modifier.weight(1f).height(height).clip(shape).background(fill)
             .clickable(onClickLabel = "See hourly stats", onClick = details)) {
             Bloom(peak?.let(::part) ?: 1, 110.dp, Modifier.align(Alignment.BottomEnd).offset(14.dp, 29.dp)
-                .graphicsLayer { alpha = if (night) .52f else 1f })
+                .graphicsLayer { alpha = if (night) .70f else .86f })
             Column(Modifier.padding(15.dp)) {
-                Text("Peak hour", style = type.titleSmall, color = cardInk)
+                Text("Peak hour", style = type.titleSmall, color = peakInk)
                 Spacer(Modifier.height(7.dp))
                 val label = week.peakLabel(military)
                 Text(label,
                     style = if (label.length > 8 || scale > 1.15f) type.titleMedium else type.headlineSmall,
-                    color = cardInk)
+                    color = peakInk)
             }
         }
     }
