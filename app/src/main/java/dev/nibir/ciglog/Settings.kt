@@ -38,9 +38,10 @@ fun SettingsSheet(
     val prefs = remember { app.getSharedPreferences("preferences", android.content.Context.MODE_PRIVATE) }
     var sound by remember { mutableStateOf(prefs.getBoolean("sound", true)) }
     var showInstructions by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) {
-            close()
+            exporting = true
             app.tasks.launch {
                 val result = runCatching {
                     requireNotNull(app.contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use { out ->
@@ -50,7 +51,11 @@ fun SettingsSheet(
                         }
                     }
                 }
-                withContext(Dispatchers.Main) { notify(if (result.isSuccess) "CSV exported" else "Couldn’t write the file. Try another folder.") }
+                withContext(Dispatchers.Main) {
+                    exporting = false
+                    close()
+                    notify(if (result.isSuccess) "CSV exported" else "Couldn’t write the file. Try another folder.")
+                }
             }
         }
     }
@@ -64,27 +69,27 @@ fun SettingsSheet(
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).toggleable(haptics, role = Role.Switch, onValueChange = changeHaptics),
             verticalAlignment = Alignment.CenterVertically) {
             Text("Haptic feedback", Modifier.weight(1f), style = type.titleMedium)
-            Switch(haptics, onCheckedChange = null)
+            Switch(haptics, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = orange, checkedThumbColor = androidx.compose.ui.graphics.Color.Black))
         }
         Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).toggleable(sound, role = Role.Switch) {
             sound = it
             prefs.edit { putBoolean("sound", it) }
         }, verticalAlignment = Alignment.CenterVertically) {
             Text("Sound effects", Modifier.weight(1f), style = type.titleMedium)
-            Switch(sound, onCheckedChange = null)
+            Switch(sound, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = orange, checkedThumbColor = androidx.compose.ui.graphics.Color.Black))
         }
         HorizontalDivider(color = palette.outlineVariant)
         fun pin(widget: Class<out CounterWidget>) {
             showInstructions = !requestWidget(context, widget)
         }
         SettingRow(Mark.Widget, "Compact widget · 2 × 1") { pin(CounterWidget::class.java) }
-        SettingRow(Mark.Clock, "Clock widget · 4 × 2") { pin(WideWidget::class.java) }
+        SettingRow(Mark.Cigarette, "Wide widget · 4 × 2") { pin(WideWidget::class.java) }
         if (showInstructions) {
             Text(PIN_INSTRUCTIONS,
                 style = type.bodyMedium, color = palette.onSurfaceVariant)
         }
         HorizontalDivider(color = palette.outlineVariant)
-        SettingRow(Mark.Download, "Export log as CSV") { export.launch("CigLog-${LocalDate.now(zone)}.csv") }
+        if (exporting) Working("Exporting log…") else SettingRow(Mark.Download, "Export log as CSV") { export.launch("CigLog-${LocalDate.now(zone)}.csv") }
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Glyph(Mark.Lock, 19.dp, palette.onSurfaceVariant)
@@ -93,6 +98,6 @@ fun SettingsSheet(
                 style = type.bodySmall, color = palette.onSurfaceVariant)
         }
         Spacer(Modifier.height(20.dp))
-        Button(close, Modifier.fillMaxWidth().heightIn(min = 54.dp)) { Text("Done") }
+        Button(close, Modifier.fillMaxWidth().heightIn(min = 54.dp), colors = actionColors()) { Text("Done") }
     }
 }

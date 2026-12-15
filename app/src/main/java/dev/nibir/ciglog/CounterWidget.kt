@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 import android.widget.Toast
-import androidx.core.graphics.createBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -84,33 +83,29 @@ open class CounterWidget : AppWidgetProvider() {
             val start = today.atStartOfDay(zone).toInstant().toEpochMilli()
             val end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
             val events = app.journal.entries.value.orEmpty().filter { it.millis in start until end }
-            val hours = events.map { it.local(zone).toLocalTime().toSecondOfDay() / 3600f }
-            val count = hours.size
+            val count = events.size
             fun publish(targets: IntArray, wide: Boolean) {
                 if (targets.isEmpty()) return
                 val views = RemoteViews(app.packageName, if (wide) R.layout.widget_wide else R.layout.widget)
-                val size = if (wide) 380 else 205
-                val face = createBitmap(size, size)
-                PixelClock().draw(android.graphics.Canvas(face), size.toFloat(), size/2f, size/2f,
-                    hours.firstOrNull() ?: 0f)
-                // Alternate the visible child instead of running a perpetual widget timer.
-                // A non-interactive refresh writes both so launcher reinflation is safe.
+                // The launcher runs three finite transitions, without an app timer
+                // or a stream of bitmap updates while the screen is asleep.
+                val smoke = Smoke(dark = true).widget(wide, 1.9f + (count % 7) * .49f)
                 val child = count % 2
-                val moving = animate && android.animation.ValueAnimator.areAnimatorsEnabled()
-                if (!moving || child == 0) {
-                    views.setImageViewBitmap(R.id.ring, face)
+                val motion = android.animation.ValueAnimator.areAnimatorsEnabled()
+                if (!animate || child == 0 || !motion) {
+                    views.setImageViewBitmap(R.id.smoke, smoke)
                     views.setTextViewText(R.id.count, count.toString())
                 }
-                if (!moving || child == 1) {
-                    views.setImageViewBitmap(R.id.ring_second, face)
+                if (!animate || child == 1 || !motion) {
+                    views.setImageViewBitmap(R.id.smoke_second, smoke)
                     views.setTextViewText(R.id.count_second, count.toString())
                 }
-                if (moving) {
+                if (motion) {
                     views.setDisplayedChild(R.id.count_transition, child)
-                    views.setDisplayedChild(R.id.ring_transition, child)
+                    views.setDisplayedChild(R.id.stick_transition, child)
+                    views.setDisplayedChild(R.id.smoke_transition, child)
                 }
                 if (wide) {
-                    views.setTextViewText(R.id.unit, "${cigarettes(count)} today")
                     val time = events.firstOrNull()?.let {
                         android.text.format.DateFormat.getTimeFormat(app).format(java.util.Date(it.millis))
                     }
@@ -118,7 +113,7 @@ open class CounterWidget : AppWidgetProvider() {
                 }
                 views.setOnClickPendingIntent(R.id.log, operation(app, LOG))
                 views.setOnClickPendingIntent(R.id.open, PendingIntent.getActivity(
-                    app, 0, Intent(app, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+                    app, 0, Intent(app, MainActivity::class.java).setAction(OPEN_TODAY), PendingIntent.FLAG_IMMUTABLE
                 ))
                 manager.updateAppWidget(targets, views)
             }

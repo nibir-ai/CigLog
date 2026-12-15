@@ -1,0 +1,7 @@
+<resources>
+    <style name="LaunchTheme" parent="AppTheme">
+        <item name="android:windowSplashScreenBackground">@color/pine</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/cat_icon</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

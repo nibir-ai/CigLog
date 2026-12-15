@@ -34,13 +34,15 @@ You can log again at any point. Sound and haptics are optional.
 
 <br>
 
-<img align="right" src="docs/images/widgets.png" width="26%" alt="Compact and clock widgets on the Android home screen">
+<a href="docs/images/widgets.png"><img align="right" src="docs/images/widgets.gif" width="36%" alt="Compact and wide widgets animated on the Android home screen"></a>
 
 ## A tap from home
 
-Choose the **2×1** counter or the **4×2** clock widget during setup, in Settings or in Android’s widget picker.
+Choose the **2×1** compact widget or the **4×2** wide widget during setup, in Settings or in Android’s widget picker.
 
-Tap **+** to log without opening the app. Both counts roll forward and the hands show the latest entry today. Tap the count to open the journal and see any burn still in progress.
+Tap the cigarette or **+** to log from home. The number rolls, a puff of smoke rises and the cigarette slides into place. The wide widget also shows your last log time.
+
+Tap the count to open Today. If a cigarette is still burning, the animation picks up where you are.
 
 ## Yours to keep
 

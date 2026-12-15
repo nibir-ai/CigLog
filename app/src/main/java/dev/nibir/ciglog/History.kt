@@ -114,7 +114,7 @@ fun Sheet(close: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
         onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = palette.surface
     ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = gutter)
+        Column(Modifier.fillMaxWidth().warmLight().verticalScroll(rememberScrollState()).padding(horizontal = gutter)
             .padding(bottom = 28.dp), content = body)
     }
 }
@@ -122,6 +122,7 @@ fun Sheet(close: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
 @Composable
 fun EntrySheet(original: Log?, zone: ZoneId, military: Boolean, close: () -> Unit, commit: (Long?) -> Unit) {
     val context = LocalContext.current
+    val pickerTheme = if (isNight) R.style.DarkPicker else R.style.LightPicker
     val initial = remember { (original?.time ?: LocalDateTime.now(zone)).truncatedTo(ChronoUnit.MINUTES) }
     var chosen by rememberSaveable { mutableStateOf(initial) }
     val at = chosen.atZone(zone).toInstant().toEpochMilli()
@@ -140,7 +141,7 @@ fun EntrySheet(original: Log?, zone: ZoneId, military: Boolean, close: () -> Uni
         Text(if (original == null) "Add entry" else "Edit entry", style = type.headlineMedium)
         Spacer(Modifier.height(20.dp))
         SettingRow(Mark.Date, chosen.format(format("EEE, MMM d, yyyy"))) {
-            DatePickerDialog(context, { _, y, m, d ->
+            DatePickerDialog(context, pickerTheme, { _, y, m, d ->
                 chosen = LocalDateTime.of(LocalDate.of(y, m + 1, d), chosen.toLocalTime())
             }, chosen.year, chosen.monthValue - 1, chosen.dayOfMonth).apply {
                 datePicker.maxDate = System.currentTimeMillis()
@@ -149,15 +150,15 @@ fun EntrySheet(original: Log?, zone: ZoneId, military: Boolean, close: () -> Uni
         }
         HorizontalDivider(color = palette.outlineVariant)
         SettingRow(Mark.Clock, chosen.format(format(if (military) "HH:mm" else "h:mm a"))) {
-            TimePickerDialog(context, { _, h, m ->
+            TimePickerDialog(context, pickerTheme, { _, h, m ->
                 chosen = chosen.withHour(h).withMinute(m)
             }, chosen.hour, chosen.minute, military).show()
         }
         if (invalid != null) Text(invalid, style = type.bodyMedium, color = palette.error)
         Spacer(Modifier.height(20.dp))
-        Button({ submit(at) }, enabled = invalid == null && (original == null || initial != chosen),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-            Text(if (original == null) "Add cigarette" else "Save changes")
+        Button({ submit(at) }, enabled = !submitting && invalid == null && (original == null || initial != chosen),
+            colors = actionColors(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            if (submitting) Working("Saving…") else Text(if (original == null) "Add cigarette" else "Save changes")
         }
         if (original != null) {
             Spacer(Modifier.height(6.dp))

@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class CigLog : Application() {
+    internal var hasOpened = false
     val journal by lazy { Journal(this) }
     val feedback by lazy { Feedback(this) }
     val tasks = CoroutineScope(Dispatchers.IO + SupervisorJob())

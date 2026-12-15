@@ -1,21 +1,35 @@
 <resources>
     <string name="app_name">CigLog</string>
     <string name="widget_description">See today’s count and log a cigarette in one tap.</string>
+    <string name="no_entries">No entries yet</string>
     <string name="log_cigarette">Log cigarette</string>
     <string name="initial_count" translatable="false">0</string>
     <string name="today">Today</string>
-    <string name="cigs_today">cigarettes today</string>
-    <string name="wide_name">CigLog • Clock</string>
+    <string name="wide_name">CigLog • Wide</string>
     <color name="pine">#171313</color>
     <color name="ember">#FFFAF2</color>
     <color name="sky">#EFECE3</color>
     <color name="dialogAccent">#A9360E</color>
     <color name="widget_text">#E8E3D8</color>
     <color name="widget_latest">#FF894D</color>
+    <style name="DarkPicker" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#FF783C</item>
+        <item name="android:colorPrimary">#512711</item>
+        <item name="android:colorBackground">#261B18</item>
+    </style>
+    <style name="LightPicker" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#AD380B</item>
+        <item name="android:colorPrimary">#AD380B</item>
+        <item name="android:colorBackground">#EFECE3</item>
+    </style>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/sky</item>
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">@color/dialogAccent</item>
         <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="LaunchTheme" parent="AppTheme">
+        <item name="android:windowBackground">@drawable/opening</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

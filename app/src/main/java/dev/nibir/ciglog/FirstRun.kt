@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 @Composable
-internal fun FirstRun(appearance: Int, changeAppearance: (Int) -> Unit, finish: () -> Unit) {
+internal fun FirstRun(appearance: Int, changeAppearance: (Int) -> Unit, opening: Boolean, finish: () -> Unit) {
     val context = LocalContext.current
     val pager = rememberPagerState { 3 }
     val scope = rememberCoroutineScope()
@@ -45,7 +45,7 @@ internal fun FirstRun(appearance: Int, changeAppearance: (Int) -> Unit, finish: 
                     if (page > 0) Box(Modifier.align(Alignment.CenterStart)) {
                         MarkButton(Mark.Back, "Back") { move(page - 1) }
                     }
-                    val color = palette.onSurface
+                    val color = palette.tertiary
                     Canvas(Modifier.size(66.dp, 10.dp).semantics {
                         contentDescription = "Step ${page + 1} of 3"
                     }) {
@@ -65,19 +65,19 @@ internal fun FirstRun(appearance: Int, changeAppearance: (Int) -> Unit, finish: 
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                     val fontScale = LocalDensity.current.fontScale
                     val compact = maxWidth < 372.dp || maxHeight < 582.dp || fontScale > 1.07f
-                    val short = maxHeight < 426.dp || fontScale > 1.25f
+                    val short = maxHeight < 475.dp || fontScale > 1.25f
                     val copyHeight = when {
-                        short -> 192.dp
-                        compact -> 255.dp
-                        else -> 309.dp
+                        short -> 216.dp
+                        compact -> 282.dp
+                        else -> 338.dp
                     }
                     val hero = (maxHeight - copyHeight * fontScale).coerceIn(
                         112.dp, minOf(445.dp, maxWidth * 1.1f).coerceAtLeast(112.dp))
                     val titles = if (short) listOf("One tap.", "Your day.", "Home widget.") else listOf("One tap,\none entry.", "Your day,\nhour by hour.", "Log right\nfrom home.")
                     val details = listOf(
-                        "Tap “Log cigarette” to save the time. You can undo a tap right away.",
-                        "Tap the clock for your last entry. Slide along the timeline to check any hour.",
-                        "Tap the + to log without opening the app. Tap the count to see your day."
+                        "Tap the cigarette to save the time. Tap Undo if you logged by mistake.",
+                        "Tap the clock for your last entry. Drag to check an hour. Let go to return to now.",
+                        "Tap the cigarette to log from your home screen. Tap the count to open CigLog."
                     )
                     Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
                         HorizontalPager(pager, Modifier.fillMaxWidth(), beyondViewportPageCount = 2,
@@ -107,7 +107,7 @@ internal fun FirstRun(appearance: Int, changeAppearance: (Int) -> Unit, finish: 
                                             Text(PIN_INSTRUCTIONS, style = type.titleSmall,
                                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                                         } else {
-                                            ChoiceRow(listOf("Compact  2 × 1", "Clock  4 × 2"),
+                                            ChoiceRow(listOf("Compact  2 × 1", "Wide  4 × 2"),
                                                 if (wide) 1 else 0) { wide = it == 1 }
                                         }
                                     }
@@ -116,7 +116,7 @@ internal fun FirstRun(appearance: Int, changeAppearance: (Int) -> Unit, finish: 
                             }
                         }
                         // One scene spans all three pages, following a finger or a button press.
-                        SetupArtwork(Modifier.fillMaxWidth().height(hero), position, wide)
+                        SetupArtwork(Modifier.fillMaxWidth().height(hero), position, wide, opening)
                     }
                 }
                 val pin = page == 2 && !manualPin
@@ -132,8 +132,7 @@ internal fun FirstRun(appearance: Int, changeAppearance: (Int) -> Unit, finish: 
                         }
                     }
                 }, modifier = Modifier.fillMaxWidth().padding(horizontal = gutter, vertical = 12.dp)
-                    .heightIn(min = 62.dp), shape = panel,
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.onSurface, contentColor = palette.surface)) {
+                    .heightIn(min = 55.dp), colors = actionColors()) {
                     Text(when {
                         pin -> "Add widget"
                         page == 2 -> "Open journal"

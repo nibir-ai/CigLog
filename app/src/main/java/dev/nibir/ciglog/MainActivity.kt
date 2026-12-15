@@ -2,6 +2,7 @@ package dev.nibir.ciglog
 
 import androidx.core.content.edit
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.text.format.DateFormat
 import androidx.activity.ComponentActivity
@@ -40,15 +41,30 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+internal const val OPEN_TODAY = "dev.nibir.ciglog.OPEN_TODAY"
+
 class MainActivity : ComponentActivity() {
+    private var widgetOpens by mutableIntStateOf(0)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == OPEN_TODAY) widgetOpens++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(R.style.AppTheme)
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("preferences", Context.MODE_PRIVATE)
         // Previous releases and people who started via a widget already have a
         // journal. A fresh launch creates the journal only after setup finishes.
         val needsSetup = !prefs.getBoolean("setup_finished", false) && !getDatabasePath(JOURNAL_FILE).exists()
-        (application as CigLog).feedback
+        val app = application as CigLog
+        app.feedback
+        val cold = !app.hasOpened && savedInstanceState == null && intent.action != OPEN_TODAY &&
+            android.animation.ValueAnimator.areAnimatorsEnabled()
+        app.hasOpened = true
         setContent {
+            var opening by remember { mutableStateOf(cold) }
             var firstRun by remember { mutableStateOf(needsSetup) }
             var appearance by remember { mutableIntStateOf(prefs.getInt("appearance", 2)) }
             var haptics by remember { mutableStateOf(prefs.getBoolean("haptics", true)) }
@@ -67,11 +83,14 @@ class MainActivity : ComponentActivity() {
                     prefs.edit { putInt("appearance", it) }
                 }
                 if (firstRun) {
-                    FirstRun(appearance, changeAppearance) {
-                        prefs.edit { putBoolean("setup_finished", true) }
-                        firstRun = false
+                    Box(Modifier.fillMaxSize()) {
+                        FirstRun(appearance, changeAppearance, opening) {
+                            prefs.edit { putBoolean("setup_finished", true) }
+                            firstRun = false
+                        }
+                        if (opening) Opening(ready = true, animate = true) { opening = false }
                     }
-                } else CigLogApp((application as CigLog).journal, appearance, haptics, changeAppearance, {
+                } else CigLogApp(app.journal, appearance, haptics, widgetOpens, opening, { opening = false }, changeAppearance, {
                     haptics = it
                     prefs.edit { putBoolean("haptics", it) }
                 })
@@ -88,15 +107,15 @@ internal fun format(pattern: String): DateTimeFormatter = DateTimeFormatter.ofPa
 
 @Composable
 private fun CigLogApp(
-    journal: Journal, appearance: Int, haptics: Boolean,
+    journal: Journal, appearance: Int, haptics: Boolean, widgetOpens: Int, opening: Boolean, opened: () -> Unit,
     changeAppearance: (Int) -> Unit, changeHaptics: (Boolean) -> Unit
 ) {
     val entries by journal.entries.collectAsStateWithLifecycle()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var zone by remember { mutableStateOf(ZoneId.systemDefault()) }
-    var page by rememberSaveable { mutableStateOf(Page.Today) }
-    var settings by rememberSaveable { mutableStateOf(false) }
-    var editing by rememberSaveable { mutableStateOf<Long?>(null) }
+    var page by rememberSaveable(widgetOpens) { mutableStateOf(Page.Today) }
+    var settings by rememberSaveable(widgetOpens) { mutableStateOf(false) }
+    var editing by rememberSaveable(widgetOpens) { mutableStateOf<Long?>(null) }
     var period by rememberSaveable { mutableStateOf(Period.Week) }
     var failed by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
@@ -192,8 +211,7 @@ private fun CigLogApp(
                                 Text("Couldn’t open your log.")
                                 TextButton(onClick = { retry++ }) { Text("Try again") }
                             }
-                            entries == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                            else -> AnimatedContent(page, Modifier.fillMaxSize(), transitionSpec = {
+                            entries != null -> AnimatedContent(page, Modifier.fillMaxSize(), transitionSpec = {
                                 val sign = if (targetState.ordinal > initialState.ordinal) 1 else -1
                                 (slideInHorizontally(tween(380, easing = LinearOutSlowInEasing)) { sign * it / 7 } +
                                     fadeIn(tween(205, delayMillis = 60))) togetherWith
@@ -217,9 +235,11 @@ private fun CigLogApp(
                         }
                     }
                     if (!wide) TabDock(page) { page = it }
-
                 }
             }
+        }
+        if (opening || (entries == null && !failed)) {
+            Opening(ready = entries != null || failed, animate = opening, finished = opened)
         }
     }
     if (settings) SettingsSheet(appearance, haptics, logs, zone, changeAppearance, changeHaptics,

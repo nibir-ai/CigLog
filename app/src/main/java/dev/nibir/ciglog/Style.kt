@@ -120,6 +120,7 @@ enum class Mark(val path: String) {
     Date("M5 5H19Q21 5 21 7V19Q21 21 19 21H5Q3 21 3 19V7Q3 5 5 5Z M8 3V7M16 3V7M3 10H21M8 15H9"),
     Bin("M3.5 6H20.5M6 6L7 20Q7 21 9 21H15Q17 21 17 20L18 6M9 6V3H15V6M10 10V17M14 10V17"),
     Widget("M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 17.5H21M17.5 14V21"),
+    Cigarette("M2 15H22V19H2Z M16 15V19 M4 12C0 8 9 9 5 4 M9 11C6 9 12 7 9 3"),
     Download("M12 3V16M7 11L12 16L17 11M4 16V20H20V16"),
     Heartbeat("M2 13H7L10 5L14 19L17 11H22"),
     Sun("M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12M12 1V3M12 21V23M1 12H3M21 12H23M4 4L5.5 5.5M18.5 18.5L20 20M4 20L5.5 18.5M18.5 5.5L20 4"),
@@ -148,3 +149,5 @@ fun MarkButton(mark: Mark, label: String, tinted: Boolean = false, onClick: () -
     }
 }
 
+@Composable
+fun actionColors() = ButtonDefaults.buttonColors(containerColor = orange, contentColor = Color(0xff241209))

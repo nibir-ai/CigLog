@@ -10,67 +10,44 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlin.math.*
 
 private fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
 
 @Composable
-internal fun SetupArtwork(modifier: Modifier, position: () -> Float, wide: Boolean) {
+internal fun SetupArtwork(modifier: Modifier, position: () -> Float, wide: Boolean, opening: Boolean) {
     val context = LocalContext.current
-    val art = remember(context) { JournalScene(context) }
+    val dark = isNight
+    val art = remember(context, dark) { JournalScene(context, dark) }
+    val smoke = remember { Animatable(0f) }
+    LaunchedEffect(opening) { if (!opening) smoke.animateTo(19.6f, tween(19600, easing = LinearEasing)) }
     val arrive = remember { Animatable(0f) }
     val width by animateFloatAsState(if (wide) 1f else 0f,
         spring(dampingRatio = .8f, stiffness = 210f), label = "Widget dimensions")
-    val time by produceState(0f, context) {
+    val time by produceState(java.time.LocalTime.now(), context) {
         while (true) {
             val now = System.currentTimeMillis()
-            val local = java.time.LocalTime.now()
-            value = (local.hour + local.minute / 60f)
-            delay(60_000 - now % 60_000)
+            value = java.time.LocalTime.now()
+            delay(1000 - now % 1000)
         }
     }
-    LaunchedEffect(Unit) { arrive.animateTo(1f, tween(1460, easing = LinearEasing)) }
-    var unit by remember { mutableFloatStateOf(0f) }
-    Box(modifier.onSizeChanged { unit = min(it.width, it.height) / 360f }.clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        // Each time-of-day sprite slips behind the clock, then back out
-        // around the widget. All coordinates share a 360-unit artboard.
-        val sprites = remember { listOf(
-            floatArrayOf(-99f,-78f, 73f, 108f,59f, -93f,-64f, 145f),
-            floatArrayOf(88f,-88f, 78f, -50f,113f, 79f,-87f, 132f),
-            floatArrayOf(108f,68f, 71f, -124f,-10f, 91f,76f, 121f),
-            floatArrayOf(-96f,99f, 69f, 33f,-119f, -101f,71f, 120f)
-        ) }
-        sprites.forEachIndexed { i, f ->
-            DayIcon(i, 128.dp, Modifier.graphicsLayer {
-                val scale = unit / density
-                val start = arrive.value.ease(.015f + i * .07f, .45f + i * .08f)
-                val inDial = position().ease(.03f + i * .04f, .79f + i * .045f)
-                val out = position().ease(1.16f + i * .046f, 1.83f + i * .046f)
-                val pop = start + .19f * sin(PI * start).toFloat()
-                val fromCover = mix(f[2], 0f, inDial) * pop
-                val diameter = mix(fromCover, f[7] * .52f, out) + 18 * sin(out * PI).toFloat()
-                translationX = mix(mix(f[0] * pop, f[3], inDial), f[5], out) * unit
-                translationY = mix(mix(f[1] * pop, f[4], inDial), f[6], out) * unit
-                rotationZ = (1 - start) * -84 + (inDial - out) * 85 + (i - 2) * 7f
-                scaleX = scale * diameter / 128f
-                scaleY = scaleX
-            })
-        }
+    LaunchedEffect(opening) { if (!opening) arrive.animateTo(1f, tween(1460, easing = LinearEasing)) }
+    Box(modifier.clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             art.draw(drawContext.canvas.nativeCanvas, size.width, size.height, position(),
-                arrive.value, width, time)
+                arrive.value, width, time, if (position() < 1f) smoke.value else 0f)
         }
     }
 }
 
-private class JournalScene(context: Context) {
+private class JournalScene(context: Context, dark: Boolean) {
+    private val smoke = Smoke(dark)
+    private val whiteSmoke = Smoke(true)
+    private val ember = RadialGradient(0f, 0f, 32f, 0xfffd762c.toInt(), 0x00fd762c, Shader.TileMode.CLAMP)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         textAlign = Paint.Align.CENTER
     }
@@ -78,9 +55,10 @@ private class JournalScene(context: Context) {
         BitmapFactory.Options().apply { inSampleSize = 2 })
     private val crop = Rect(159, 131, 1077, 226)
     private val wordmark = context.resources.getFont(R.font.jersey)
-    private val bold = Typeface.DEFAULT_BOLD
     private val dial = PixelClock()
     private val cat = BitmapFactory.decodeResource(context.resources, R.drawable.cat)
+    private val widgetSkin = LinearGradient(-138f, 0f, 138f, 0f,
+        intArrayOf(0xff502616.toInt(), 0xff271a16.toInt(), 0xff151112.toInt()), null, Shader.TileMode.CLAMP)
     private val cover = LinearGradient(-97f, -118f, 86f, 123f,
         intArrayOf(0xff47443D.toInt(), 0xff23221F.toInt(), 0xff141412.toInt()), null, Shader.TileMode.CLAMP)
     private val binding = LinearGradient(-104f, 0f, -82f, 0f, intArrayOf(0xff827965.toInt(),
@@ -90,7 +68,7 @@ private class JournalScene(context: Context) {
         intArrayOf(0xff84331a.toInt(), 0xffd75a1e.toInt(), 0xffa43b14.toInt()), null, Shader.TileMode.CLAMP)
 
     fun draw(c: Canvas, w: Float, h: Float, page: Float, entrance: Float,
-             wide: Float, clock: Float) = c.withTranslation(w/2, h/2) {
+             wide: Float, clock: java.time.LocalTime, elapsed: Float) = c.withTranslation(w/2, h/2) {
         val unit = min(w, h) / 360f
         c.scale(unit, unit)
         val enter = entrance.ease(0f,.58f)
@@ -104,7 +82,7 @@ private class JournalScene(context: Context) {
         if (turn < 1f) {
             c.withTranslation(-325f * turn, -41f * roll) {
                 c.rotate(angle - 22f * turn)
-                book(c, entrance, turn)
+                book(c, entrance, turn, elapsed)
             }
         }
         val resize = mix(215f, 316f, wide)
@@ -114,10 +92,10 @@ private class JournalScene(context: Context) {
                 widget(c, resize, wide)
             }
         }
-        // The cover stamp becomes the clock, then the widget's + target.
-        val ring = mix(mix(98f, 307f, turn), mix(82f, 130f, wide), fold) + 15 * roll
-        val dx = mix(-9f, 0f, turn) + mix(44f, 71f, wide) * fold
-        val dy = mix(-48f, 0f, turn) - 29 * roll - 34 * sin(fold * PI).toFloat()
+        // The cat gives way to the clock, which folds into the widget's tap target.
+        val ring = mix(mix(98f, 292f, turn), mix(34f, 45f, wide), fold) + 15 * roll
+        val dx = mix(-9f, 0f, turn) + mix(70f, 112f, wide) * fold
+        val dy = mix(-48f, 0f, turn) - 29 * roll - 34 * sin(fold * PI).toFloat() - mix(22f, 35f, wide) * fold
         c.translate(dx, dy)
         c.rotate((1 - turn) * angle + 42 * roll + 23 * sin(fold * PI).toFloat())
         val reveal = entrance.ease(.19f, .85f)
@@ -129,11 +107,13 @@ private class JournalScene(context: Context) {
             c.drawBitmap(cat, null, RectF(-half, -half, half, half), p)
             p.alpha = 255
         }
-        if (detail > 0f) dial.draw(c, ring * detail, 0f, 0f, clock - 3 * (1 - turn))
-        if (fold > .6f) {
-            val a = fold.ease(.6f,1f)
-            val r = mix(16f, 23f, wide)
-            c.translate(ring * .32f, ring * .30f)
+        val a = fold.ease(.57f, 1f)
+        if (detail > 0f && a < 1f) {
+            val time = clock.hour + clock.minute / 60f
+            dial.draw(c, ring * detail * (1 - a), 0f, 0f, time - 3 * (1 - turn), clock.second)
+        }
+        if (a > 0f) {
+            val r = mix(16f, 21f, wide)
             c.scale(a,a)
             c.rotate(-90f * (1 - a))
             p.color = 0xffff6d29.toInt()
@@ -146,7 +126,7 @@ private class JournalScene(context: Context) {
         }
     }
 
-    private fun book(c: Canvas, entrance: Float, turn: Float) {
+    private fun book(c: Canvas, entrance: Float, turn: Float, elapsed: Float) {
         val ink = 0xff171614.toInt()
         shadow(c, 94f, 119f, 15f)
         p.color = ink
@@ -179,6 +159,14 @@ private class JournalScene(context: Context) {
             c.drawRoundRect(-107f, -7f, 106f, 15f, 4f, 4f, p)
             p.color = Color.WHITE
             c.drawBitmap(paper, crop, RectF(-108f,-11f,108f,11f), p)
+            if (elapsed > .95f && elapsed < 19.6f) c.withTranslation(-108f, 0f) {
+                p.shader = ember
+                p.alpha = (210 * elapsed.ease(.95f, 1.24f) * (1 - elapsed.ease(17.35f, 18f))).toInt()
+                c.drawCircle(0f, 0f, 32f, p)
+                p.shader = null
+                c.scale(1.48f, 1.55f)
+                smoke.draw(c, elapsed - .95f, stationary = true)
+            }
         }
         p.color = 0x55000000
         c.drawRoundRect(62f, -122f, 79f, 116f, 2f, 2f, p)
@@ -194,12 +182,29 @@ private class JournalScene(context: Context) {
     private fun widget(c: Canvas, width: Float, wide: Float) {
         val h = mix(52f, 81f, wide)
         shadow(c, width/2, h, 28f)
-        p.color = 0xff191815.toInt()
+        p.shader = widgetSkin
         c.drawRoundRect(-width/2, -h, width/2, h, 28f, 28f, p)
-        val x = mix(-48f, -71f, wide)
-        label(c, "0", x, mix(4f,-2f,wide), mix(35f,46f,wide), 0xfffffaf2.toInt(), bold)
-        label(c, if (wide < .5f) "Today" else "cigarettes today", x, 24f, 14f, 0xffe8e3d8.toInt(), Typeface.DEFAULT)
-        if (wide > .5f) label(c, "No entries yet", x, 47f, 13f, 0xffff8547.toInt(), Typeface.DEFAULT)
+        p.shader = null
+        val left = -width / 2 + 20f
+        val y = mix(-22f, -35f, wide)
+        label(c, "0", left + 10, y + 13, mix(32f, 42f, wide), Color.WHITE, Typeface.DEFAULT_BOLD)
+        p.textAlign = Paint.Align.LEFT
+        label(c, "Today", left + 32f,
+            y + 5f - 8f * wide, 15f, 0xfff2ebe6.toInt(), Typeface.DEFAULT)
+        if (wide > .5f) label(c, "No entries yet", left + 32f, y + 16, 13f, 0xffff8547.toInt(), Typeface.DEFAULT)
+        p.textAlign = Paint.Align.CENTER
+        val half = width * .39f
+        c.withTranslation(-half, mix(25f, 39f, wide)) {
+            c.scale(half / 105, half / 105)
+            p.color = Color.WHITE
+            c.drawBitmap(paper, Rect(10, 131, 1077, 226), RectF(0f, -9f, 210f, 9f), p)
+            c.translate(22f, 0f)
+            p.shader = ember
+            c.drawCircle(0f, 0f, 32f, p)
+            p.shader = null
+            c.scale(.6f, .6f)
+            whiteSmoke.draw(c, 2.7f, stationary = true)
+        }
     }
 
     private fun shadow(c: Canvas, w: Float, h: Float, radius: Float) {
