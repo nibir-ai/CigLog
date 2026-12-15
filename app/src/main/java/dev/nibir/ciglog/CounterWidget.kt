@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 import android.widget.Toast
+import androidx.core.graphics.createBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -89,7 +90,7 @@ open class CounterWidget : AppWidgetProvider() {
                 if (targets.isEmpty()) return
                 val views = RemoteViews(app.packageName, if (wide) R.layout.widget_wide else R.layout.widget)
                 val size = if (wide) 380 else 205
-                val face = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+                val face = createBitmap(size, size)
                 DayDial(!wide).draw(android.graphics.Canvas(face), size.toFloat(), size/2f, size/2f, hours)
                 // Alternate the visible child instead of running a perpetual widget timer.
                 // A non-interactive refresh writes both so launcher reinflation is safe.

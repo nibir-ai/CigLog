@@ -1,5 +1,8 @@
 package dev.nibir.ciglog
 
+import androidx.core.graphics.withSave
+import androidx.core.graphics.withScale
+import androidx.core.graphics.withTranslation
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -80,32 +83,31 @@ class DayDial(private val compact: Boolean = false) {
             paint.shader = null
             if (compact) continue
             val a = start * PI / 180
-            canvas.save()
-            canvas.translate(140 * sin(a).toFloat(), -140 * cos(a).toFloat())
-            val growth = min(1f, sweepFraction * 3.8f)
-            canvas.scale(growth, growth)
-            paint.style = Paint.Style.FILL
-            paint.color = startColors[i].toArgb()
-            canvas.drawCircle(0f, 0f, 18.4f, paint)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 1.95f
-            paint.color = 0xff19171c.toInt()
-            canvas.translate(-12f, -12f)
-            canvas.drawPath(icons[i], paint)
-            canvas.restore()
+            canvas.withTranslation(140 * sin(a).toFloat(), -140 * cos(a).toFloat()) {
+                val growth = min(1f, sweepFraction * 3.8f)
+                canvas.scale(growth, growth)
+                paint.style = Paint.Style.FILL
+                paint.color = startColors[i].toArgb()
+                canvas.drawCircle(0f, 0f, 18.4f, paint)
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 1.95f
+                paint.color = 0xff19171c.toInt()
+                canvas.translate(-12f, -12f)
+                canvas.drawPath(icons[i], paint)
+            }
         }
         if (!compact) {
             paint.style = Paint.Style.STROKE
-            canvas.save()
-            for (i in 0 until 96) {
-                val major = i % 4 == 0
-                paint.strokeWidth = if (major) 1.8f else 1.1f
-                paint.color = if (major) (if (dark) 0xff94919c else 0xff8b8983).toInt()
-                    else (if (dark) 0xff47454a else 0xffd4d1c9).toInt()
-                canvas.drawLine(0f, -112f, 0f, if (major) -106f else -109.5f, paint)
-                canvas.rotate(3.75f)
+            canvas.withSave {
+                for (i in 0 until 96) {
+                    val major = i % 4 == 0
+                    paint.strokeWidth = if (major) 1.8f else 1.1f
+                    paint.color = if (major) (if (dark) 0xff94919c else 0xff8b8983).toInt()
+                        else (if (dark) 0xff47454a else 0xffd4d1c9).toInt()
+                    canvas.drawLine(0f, -112f, 0f, if (major) -106f else -109.5f, paint)
+                    canvas.rotate(3.75f)
+                }
             }
-            canvas.restore()
         }
         paint.style = Paint.Style.FILL
         if (reveal < 1f) paint.alpha = (255 * reveal).toInt()
@@ -119,17 +121,16 @@ class DayDial(private val compact: Boolean = false) {
             val y = -r * cos(a).toFloat() * (1 - travel) + 185f * travel
             val pop = if (index == 0) wave * 3f else 0f
             val growth = ((reveal - .4f) * 2f).coerceIn(0f, 1f)
-            canvas.save()
-            canvas.scale(growth, growth, x, y)
-            paint.color = ink
-            canvas.drawCircle(x, y, (if (compact) 12f else 10f) + pop, paint)
-            paint.color = paper
-            canvas.drawCircle(x, y, (if (compact) 7.5f else 7.8f) + pop, paint)
-            if (!compact) {
-                paint.color = spectrum(hour).toArgb()
-                canvas.drawCircle(x, y, 5.3f + pop, paint)
+            canvas.withScale(growth, growth, x, y) {
+                paint.color = ink
+                canvas.drawCircle(x, y, (if (compact) 12f else 10f) + pop, paint)
+                paint.color = paper
+                canvas.drawCircle(x, y, (if (compact) 7.5f else 7.8f) + pop, paint)
+                if (!compact) {
+                    paint.color = spectrum(hour).toArgb()
+                    canvas.drawCircle(x, y, 5.3f + pop, paint)
+                }
             }
-            canvas.restore()
         }
         if (selected != null) {
             canvas.rotate(selected * 15f)

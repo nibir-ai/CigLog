@@ -1,5 +1,6 @@
 package dev.nibir.ciglog
 
+import androidx.core.content.edit
 import android.content.Context
 import android.os.Bundle
 import android.text.format.DateFormat
@@ -61,16 +62,16 @@ class MainActivity : ComponentActivity() {
             CigLogTheme(night) {
                 val changeAppearance: (Int) -> Unit = {
                     appearance = it
-                    prefs.edit().putInt("appearance", it).apply()
+                    prefs.edit { putInt("appearance", it) }
                 }
                 if (firstRun) {
                     FirstRun(appearance, changeAppearance) {
-                        prefs.edit().putBoolean("setup_finished", true).apply()
+                        prefs.edit { putBoolean("setup_finished", true) }
                         firstRun = false
                     }
                 } else CigLogApp((application as CigLog).journal, appearance, haptics, changeAppearance, {
                     haptics = it
-                    prefs.edit().putBoolean("haptics", it).apply()
+                    prefs.edit { putBoolean("haptics", it) }
                 })
             }
         }

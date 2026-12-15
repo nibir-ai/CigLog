@@ -2,6 +2,7 @@
     <string name="app_name">CigLog</string>
     <string name="widget_description">See today’s count and log a cigarette in one tap.</string>
     <string name="log_cigarette">Log cigarette</string>
+    <string name="initial_count" translatable="false">0</string>
     <string name="today">Today</string>
     <string name="cigs_today">cigarettes today</string>
     <string name="wide_name">CigLog • Daily dial</string>

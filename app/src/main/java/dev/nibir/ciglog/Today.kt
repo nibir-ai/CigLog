@@ -172,7 +172,7 @@ fun DaySymbol(times: List<Float>, diameter: Dp) {
     }
 }
 
-private val cardInk = Color(0xff19171E)
+private val cardInk: Color @Composable get() = if (isNight) palette.onSurface else Color(0xff19171E)
 
 @Composable
 private fun WeekSummary(week: Insights, military: Boolean, details: () -> Unit) {
@@ -181,17 +181,25 @@ private fun WeekSummary(week: Insights, military: Boolean, details: () -> Unit) 
     LaunchedEffect(Unit) { chartIntro.animateTo(1f, tween(650, delayMillis = 90, easing = LinearEasing)) }
     val peak = week.peakHours.singleOrNull()
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp)
-    val fill = if (peak == null) Color(0xffFFE1A2) else lerp(spectrum(peak.toFloat()), Color.White, .38f)
+    val night = isNight
+    val weekFill = if (night) Color(0xff24232E) else Color(0xffDFDAFF)
+    val detail = if (night) Color(0xffC4BDD7) else Color(0xff4B4363)
+    val hue = peak?.let { spectrum(it.toFloat()) } ?: Color(0xffFFCD65)
+    val fill = when {
+        night -> lerp(palette.surfaceContainer, hue, .105f)
+        peak == null -> Color(0xffFFE1A2)
+        else -> lerp(hue, Color.White, .38f)
+    }
     val height = 181.dp + 55.dp * (scale - 1f).coerceAtLeast(0f)
     Row(Modifier.padding(horizontal = 18.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(Modifier.weight(1.48f).height(height).clip(shape).background(Color(0xffDFDAFF))
+        Column(Modifier.weight(1.48f).height(height).clip(shape).background(weekFill)
             .clickable(onClickLabel = "See stats", onClick = details)
             .padding(horizontal = 14.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Last 7 days", Modifier.weight(1f), style = type.titleSmall, color = cardInk)
                 Glyph(Mark.Arrow, 18.dp, cardInk)
             }
-            Text("${week.dailyAverage.oneDecimal()} per day", style = type.bodySmall, color = Color(0xff4B4363))
+            Text("${week.dailyAverage.oneDecimal()} per day", style = type.bodySmall, color = detail)
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
                 val max = week.week.maxOf { it.second }.coerceAtLeast(1)
@@ -214,7 +222,8 @@ private fun WeekSummary(week: Insights, military: Boolean, details: () -> Unit) 
         }
         Box(Modifier.weight(1f).height(height).clip(shape).background(fill)
             .clickable(onClickLabel = "See hourly stats", onClick = details)) {
-            Bloom(peak?.let(::part) ?: 1, 110.dp, Modifier.align(Alignment.BottomEnd).offset(14.dp, 29.dp))
+            Bloom(peak?.let(::part) ?: 1, 110.dp, Modifier.align(Alignment.BottomEnd).offset(14.dp, 29.dp)
+                .graphicsLayer { alpha = if (night) .52f else 1f })
             Column(Modifier.padding(15.dp)) {
                 Text("Peak hour", style = type.titleSmall, color = cardInk)
                 Spacer(Modifier.height(7.dp))
@@ -229,9 +238,10 @@ private fun WeekSummary(week: Insights, military: Boolean, details: () -> Unit) 
 
 @Composable
 fun CigaretteBar(count: Int, modifier: Modifier) {
+    val baseline = cardInk.copy(.22f)
     Canvas(modifier) {
         if (count == 0) {
-            drawRoundRect(cardInk.copy(.18f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f))
+            drawRoundRect(baseline, cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f))
         } else {
             val filterHeight = minOf(size.height * .44f, 14.dp.toPx())
             val paperHeight = size.height - filterHeight

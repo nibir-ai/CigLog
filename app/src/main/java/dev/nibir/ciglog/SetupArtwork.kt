@@ -1,5 +1,7 @@
 package dev.nibir.ciglog
 
+import androidx.core.graphics.withScale
+import androidx.core.graphics.withTranslation
 import android.content.Context
 import android.graphics.*
 import android.text.format.DateFormat
@@ -107,19 +109,17 @@ private class JournalScene(context: Context) {
         c.scale(intro, intro)
         val angle = -11f - 16f * (1 - enter) - 6 * sin(PI * entrance).toFloat()
         if (turn < 1f) {
-            c.save()
-            c.translate(-325f * turn, -41f * roll)
-            c.rotate(angle - 22f * turn)
-            book(c, entrance, turn)
-            c.restore()
+            c.withTranslation(-325f * turn, -41f * roll) {
+                c.rotate(angle - 22f * turn)
+                book(c, entrance, turn)
+            }
         }
         val resize = mix(215f, 316f, wide)
         if (fold > 0f) {
-            c.save()
-            c.translate(-370f * (1 - fold), 0f)
-            c.rotate(8f * (1 - fold))
-            widget(c, resize, wide)
-            c.restore()
+            c.withTranslation(-370f * (1 - fold), 0f) {
+                c.rotate(8f * (1 - fold))
+                widget(c, resize, wide)
+            }
         }
         // The cover stamp becomes the 24-hour dial, then the widget's + target.
         val ring = mix(mix(74f, 307f, turn), mix(82f, 130f, wide), fold) + 15 * roll
@@ -134,17 +134,16 @@ private class JournalScene(context: Context) {
             reveal = min(reveal, detail))
         if (turn > .6f && fold < .45f) {
             val show = turn.ease(.6f,1f) * (1 - fold.ease(0f,.45f))
-            c.save()
-            c.scale(show, show)
-            val ink = if (dark) 0xfffaf9f6.toInt() else 0xff17161b.toInt()
-            label(c, clock.first, 0f, 7f, if (clock.first.length > 6) 33f else 42f, ink, bold)
-            label(c, "Now", 0f, 35f, 20f, ink, serif)
-            // Point to the current minute, never invent an entry.
-            c.rotate(clock.second * 15f)
-            p.strokeCap = Paint.Cap.ROUND
-            p.strokeWidth = 3f
-            c.drawLine(0f, -94f, 0f, -105f, p)
-            c.restore()
+            c.withScale(show, show) {
+                val ink = if (dark) 0xfffaf9f6.toInt() else 0xff17161b.toInt()
+                label(c, clock.first, 0f, 7f, if (clock.first.length > 6) 33f else 42f, ink, bold)
+                label(c, "Now", 0f, 35f, 20f, ink, serif)
+                // Point to the current minute, never invent an entry.
+                c.rotate(clock.second * 15f)
+                p.strokeCap = Paint.Cap.ROUND
+                p.strokeWidth = 3f
+                c.drawLine(0f, -94f, 0f, -105f, p)
+            }
         }
         if (fold > .6f) {
             val a = fold.ease(.6f,1f)
@@ -189,14 +188,13 @@ private class JournalScene(context: Context) {
             p.shader = null
         }
         label(c, "CigLog", -7f, 27f, 39f, 0xfffcf7e9.toInt(), serif)
-        c.save()
-        c.translate(6f + 300f * (1 - entrance.ease(.28f,.79f)) + 80 * turn, 68f)
-        c.rotate(7f + 10 * (1 - entrance))
-        p.color = 0x6c000000
-        c.drawRoundRect(-107f, -7f, 106f, 15f, 4f, 4f, p)
-        p.color = Color.WHITE
-        c.drawBitmap(paper, crop, RectF(-108f,-11f,108f,11f), p)
-        c.restore()
+        c.withTranslation(6f + 300f * (1 - entrance.ease(.28f,.79f)) + 80 * turn, 68f) {
+            c.rotate(7f + 10 * (1 - entrance))
+            p.color = 0x6c000000
+            c.drawRoundRect(-107f, -7f, 106f, 15f, 4f, 4f, p)
+            p.color = Color.WHITE
+            c.drawBitmap(paper, crop, RectF(-108f,-11f,108f,11f), p)
+        }
         p.color = 0x55000000
         c.drawRoundRect(62f, -122f, 79f, 116f, 2f, 2f, p)
         p.color = Color.WHITE

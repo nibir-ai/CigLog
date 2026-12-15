@@ -1,5 +1,6 @@
 package dev.nibir.ciglog
 
+import androidx.core.content.edit
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -67,7 +68,7 @@ fun SettingsSheet(
         }
         Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).toggleable(sound, role = Role.Switch) {
             sound = it
-            prefs.edit().putBoolean("sound", it).apply()
+            prefs.edit { putBoolean("sound", it) }
         }, verticalAlignment = Alignment.CenterVertically) {
             Text("Sound effects", Modifier.weight(1f), style = type.titleMedium)
             Switch(sound, onCheckedChange = null)

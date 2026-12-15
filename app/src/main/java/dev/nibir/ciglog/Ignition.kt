@@ -1,5 +1,7 @@
 package dev.nibir.ciglog
 
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withTranslation
 import android.graphics.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -19,9 +21,9 @@ import kotlin.math.*
 
 @Composable
 fun LogControl(total: Int, log: () -> Unit) {
-    val resources = LocalContext.current.resources
+    val resources = LocalResources.current
     val feedback = (LocalContext.current.applicationContext as CigLog).feedback
-    val renderer = remember { Ignition(resources) }
+    val renderer = remember(resources) { Ignition(resources) }
     val progress = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
     var packed by remember { mutableIntStateOf(0) }
@@ -105,11 +107,10 @@ private class Ignition(resources: android.content.res.Resources) {
         p.color = Color.WHITE
         c.drawBitmap(image, body, RectF(0f, -7.45f, 158f, 7.45f), p)
         if (burn < 1f) {
-            c.save()
-            c.clipRect(tip, -8f, 21f, 8f)
-            p.alpha = ((1 - burn.ease(.7f, 1f)) * 255).toInt()
-            c.drawBitmap(image, paper, RectF(0f, -7.5f, 21.5f, 7.5f), p)
-            c.restore()
+            c.withClip(tip, -8f, 21f, 8f) {
+                p.alpha = ((1 - burn.ease(.7f, 1f)) * 255).toInt()
+                c.drawBitmap(image, paper, RectF(0f, -7.5f, 21.5f, 7.5f), p)
+            }
         }
         if (heat > 0f) {
             val flicker = heat * (.89f + .08f * sin(t * 64) + .03f * cos(t * 101))
@@ -124,10 +125,9 @@ private class Ignition(resources: android.content.res.Resources) {
             }
             val flare = t.ease(0f, .14f) * (1 - t.ease(.32f, .76f))
             if (flare > 0f) {
-                c.save()
-                c.translate(tip - 2f, 3f + (1 - t.ease(0f, .18f)) * 22f)
-                fire(c, t, flare)
-                c.restore()
+                c.withTranslation(tip - 2f, 3f + (1 - t.ease(0f, .18f)) * 22f) {
+                    fire(c, t, flare)
+                }
             }
         }
         if (t in .22f..2.41f) smoke(c, tip, t)
@@ -221,12 +221,11 @@ private class Ignition(resources: android.content.res.Resources) {
                 val drop = t.ease(1.28f + i * .083f, 1.65f + i * .083f)
                 val x = (column - 2) * 8.1f
                 val y = (if (i < 5) -30f else -24.5f) - (1 - drop) * 104f
-                c.save()
-                c.translate(x + (1 - drop) * x * .24f, y)
-                c.rotate(-90f + (1f - drop) * (column - 2) * 3f)
-                p.color = Color.WHITE
-                c.drawBitmap(image, stick, RectF(-74f, -4.05f, 0f, 4.05f), p)
-                c.restore()
+                c.withTranslation(x + (1 - drop) * x * .24f, y) {
+                    c.rotate(-90f + (1f - drop) * (column - 2) * 3f)
+                    p.color = Color.WHITE
+                    c.drawBitmap(image, stick, RectF(-74f, -4.05f, 0f, 4.05f), p)
+                }
                 p.color = if (i < 5) 0xffebd8ae.toInt() else 0xffffedd5.toInt()
                 c.drawOval(x - 3.8f, y - .65f, x + 3.8f, y + .65f, p)
             }
