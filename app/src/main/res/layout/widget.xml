@@ -1,50 +1,47 @@
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/widget_bg">
-    <LinearLayout android:id="@+id/log" android:layout_width="match_parent" android:layout_height="match_parent"
-        android:orientation="vertical" android:paddingHorizontal="14dp" android:paddingVertical="3dp"
-        android:clipChildren="false" android:clipToPadding="false"
-        android:contentDescription="@string/log_cigarette" android:foreground="?android:attr/selectableItemBackground">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.08"
-            android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
-            <LinearLayout android:id="@+id/open" android:layout_width="0dp" android:layout_height="match_parent"
-                android:layout_weight="1" android:gravity="center_vertical" android:orientation="horizontal">
-                <ViewFlipper android:id="@+id/count_transition" android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" android:animateFirstView="false"
-                    android:inAnimation="@anim/roll_in" android:outAnimation="@anim/roll_out">
-                    <TextView android:id="@+id/count" android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" android:text="@string/initial_count"
-                        android:textColor="@color/ember" android:textSize="26sp"
-                        android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1"/>
-                    <TextView android:id="@+id/count_second" android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" android:text="@string/initial_count"
-                        android:textColor="@color/ember" android:textSize="26sp"
-                        android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1"/>
-                </ViewFlipper>
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp"
-                    android:text="@string/today" android:fontFamily="sans-serif-medium" android:textColor="@color/widget_text" android:textSize="13sp" android:maxLines="1"/>
-            </LinearLayout>
-            <ImageView android:layout_width="26dp" android:layout_height="26dp"
-                    android:src="@drawable/widget_plus" android:importantForAccessibility="no"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:background="@drawable/widget_bg" android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:paddingHorizontal="14dp" android:paddingVertical="3dp"
+    android:clipChildren="false" android:clipToPadding="false"
+    android:contentDescription="@string/log_cigarette" android:foreground="?android:attr/selectableItemBackground">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.08">
+        <LinearLayout android:id="@+id/open" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:layout_marginEnd="26dp" android:gravity="center_vertical" android:orientation="horizontal">
+            <ViewFlipper android:id="@+id/count_transition" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:animateFirstView="false"
+                android:inAnimation="@anim/roll_in" android:outAnimation="@anim/roll_out">
+                <TextView android:id="@+id/count" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:text="@string/initial_count"
+                    android:textColor="@color/ember" android:textSize="26sp"
+                    android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1"/>
+                <TextView android:id="@+id/count_second" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:text="@string/initial_count"
+                    android:textColor="@color/ember" android:textSize="26sp"
+                    android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1"/>
+            </ViewFlipper>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp"
+                android:text="@string/today" android:fontFamily="sans-serif-medium" android:textColor="@color/widget_text" android:textSize="13sp" android:maxLines="1"/>
         </LinearLayout>
-        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight=".92"
-            android:clipChildren="false">
-            <ViewFlipper android:id="@+id/smoke_transition" android:layout_width="match_parent"
-                android:layout_height="match_parent" android:animateFirstView="false"
-                android:inAnimation="@anim/smoke_in" android:outAnimation="@anim/smoke_out">
-                <ImageView android:id="@+id/smoke" android:layout_width="match_parent" android:layout_height="match_parent"
-                    android:importantForAccessibility="no"/>
-                <ImageView android:id="@+id/smoke_second" android:layout_width="match_parent" android:layout_height="match_parent"
-                    android:importantForAccessibility="no"/>
-            </ViewFlipper>
-            <ViewFlipper android:id="@+id/stick_transition" android:layout_width="match_parent"
-                android:layout_height="match_parent" android:animateFirstView="false"
-                android:inAnimation="@anim/stick_in" android:outAnimation="@anim/stick_out">
-                <ImageView android:id="@+id/stick" android:layout_width="match_parent" android:layout_height="match_parent"
-                    android:src="@drawable/cigarette" android:importantForAccessibility="no"/>
-                <ImageView android:id="@+id/stick_second" android:layout_width="match_parent" android:layout_height="match_parent"
-                    android:src="@drawable/cigarette" android:importantForAccessibility="no"/>
-            </ViewFlipper>
-        </FrameLayout>
-    </LinearLayout>
-</FrameLayout>
+        <ImageView android:layout_width="26dp" android:layout_height="26dp"
+            android:layout_gravity="end|center_vertical" android:src="@drawable/widget_plus" android:importantForAccessibility="no"/>
+    </FrameLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight=".92"
+        android:clipChildren="false">
+        <ViewFlipper android:id="@+id/smoke_transition" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:animateFirstView="false"
+            android:inAnimation="@anim/smoke_in" android:outAnimation="@anim/smoke_out">
+            <ImageView android:id="@+id/smoke" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:importantForAccessibility="no"/>
+            <ImageView android:id="@+id/smoke_second" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:importantForAccessibility="no"/>
+        </ViewFlipper>
+        <ViewFlipper android:id="@+id/stick_transition" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:animateFirstView="false"
+            android:inAnimation="@anim/stick_in" android:outAnimation="@anim/stick_out">
+            <ImageView android:id="@+id/stick" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:src="@drawable/cigarette" android:importantForAccessibility="no"/>
+            <ImageView android:id="@+id/stick_second" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:src="@drawable/cigarette" android:importantForAccessibility="no"/>
+        </ViewFlipper>
+    </FrameLayout>
+</LinearLayout>

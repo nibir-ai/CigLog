@@ -1,6 +1,7 @@
 package dev.nibir.ciglog
 
 import android.animation.ValueAnimator
+import androidx.core.graphics.withTranslation
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -67,12 +68,12 @@ internal fun Opening(ready: Boolean, animate: Boolean, finished: () -> Unit) {
                 val radius = size.width * .21f
                 drawCircle(Brush.radialGradient(listOf(orange.copy(pulse), Color.Transparent), tip, radius), radius, tip)
                 val canvas = drawContext.canvas.nativeCanvas
-                val saved = canvas.save()
-                canvas.translate(tip.x, tip.y)
-                canvas.rotate(24f)
-                canvas.scale(size.width / 155f, size.width / 155f)
-                smoke.draw(canvas, t * 1.65f, stationary = true)
-                canvas.restoreToCount(saved)
+                val scale = size.width / 155f
+                canvas.withTranslation(tip.x, tip.y) {
+                    canvas.rotate(24f)
+                    canvas.scale(scale, scale)
+                    smoke.draw(canvas, t * 1.65f, stationary = true)
+                }
             }
         }
         if (!ready && elapsed.value > .6f) {

@@ -111,7 +111,7 @@ open class CounterWidget : AppWidgetProvider() {
                     }
                     views.setTextViewText(R.id.latest, time?.let { "Last at $it" } ?: "No entries yet")
                 }
-                views.setOnClickPendingIntent(R.id.log, operation(app, LOG))
+                views.setOnClickPendingIntent(android.R.id.background, operation(app, LOG))
                 views.setOnClickPendingIntent(R.id.open, PendingIntent.getActivity(
                     app, 0, Intent(app, MainActivity::class.java).setAction(OPEN_TODAY), PendingIntent.FLAG_IMMUTABLE
                 ))
