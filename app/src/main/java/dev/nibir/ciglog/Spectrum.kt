@@ -61,11 +61,9 @@ class DayDial(private val compact: Boolean = false) {
     fun draw(
         canvas: Canvas, width: Float, centerX: Float, centerY: Float, hours: List<Float>,
         phase: Float = 1f, dark: Boolean = true, selected: Float? = null, reveal: Float = 1f
-    ) {
+    ) = canvas.withTranslation(centerX, centerY) {
         val ink = if (dark) 0xff080809.toInt() else 0xfffaf9f5.toInt()
         val paper = if (dark) 0xfffcfbf7.toInt() else 0xff16151a.toInt()
-        val save = canvas.save()
-        canvas.translate(centerX, centerY)
         canvas.scale(width / 336f, width / 336f)
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeJoin = Paint.Join.ROUND
@@ -137,7 +135,6 @@ class DayDial(private val compact: Boolean = false) {
             paint.color = paper
             canvas.drawCircle(0f, -152f, 6f, paint)
         }
-        canvas.restoreToCount(save)
     }
 }
 

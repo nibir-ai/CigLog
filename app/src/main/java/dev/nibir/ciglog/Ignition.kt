@@ -91,49 +91,45 @@ private class Ignition(resources: android.content.res.Resources) {
     private val haze = LinearGradient(0f, -5f, 0f, -46f, 0xffecebec.toInt(), 0x00d9dfef, Shader.TileMode.CLAMP)
 
     // A 200-unit local space keeps all ignition effects attached to the paper edge.
-    fun draw(c: Canvas, width: Float, height: Float, t: Float, pack: Int) {
-        val save = c.save()
-        c.translate(width / 2, height / 2)
+    fun draw(c: Canvas, width: Float, height: Float, t: Float, pack: Int) = c.withTranslation(width / 2, height / 2) {
         val factor = min(width / 196, height / 78)
         c.scale(factor, factor)
         val transition = if (pack > 0) t.ease(1.16f, 1.52f) * (1 - t.ease(4.03f, 4.48f)) else 0f
-        c.save()
-        c.translate(-67f, 4f + 78f * transition)
-        c.rotate(-4f + t.ease(.01f, .20f) * (1 - t.ease(.28f, .66f)) * 3f)
-        val burn = t.ease(.1f, .63f) * (1 - t.ease(2.04f, 2.43f))
-        val tip = 15.7f * burn
-        val heat = t.ease(.0f, .155f) * (1 - t.ease(1.26f, 2.28f))
-        p.shader = null
-        p.color = Color.WHITE
-        c.drawBitmap(image, body, RectF(0f, -7.45f, 158f, 7.45f), p)
-        if (burn < 1f) {
-            c.withClip(tip, -8f, 21f, 8f) {
-                p.alpha = ((1 - burn.ease(.7f, 1f)) * 255).toInt()
-                c.drawBitmap(image, paper, RectF(0f, -7.5f, 21.5f, 7.5f), p)
-            }
-        }
-        if (heat > 0f) {
-            val flicker = heat * (.89f + .08f * sin(t * 64) + .03f * cos(t * 101))
-            glow(c, tip, 0f, 30f, 0xffff5408.toInt(), flicker * .51f)
-            glow(c, tip, 0f, 12f, 0xffff8a16.toInt(), flicker * .84f)
+        c.withTranslation(-67f, 4f + 78f * transition) {
+            c.rotate(-4f + t.ease(.01f, .20f) * (1 - t.ease(.28f, .66f)) * 3f)
+            val burn = t.ease(.1f, .63f) * (1 - t.ease(2.04f, 2.43f))
+            val tip = 15.7f * burn
+            val heat = t.ease(.0f, .155f) * (1 - t.ease(1.26f, 2.28f))
             p.shader = null
-            for (i in 0..27) {
-                val y = i * .49f - 6.5f
-                p.color = if (i % 3 == 0) 0xffffe78a.toInt() else 0xffff6611.toInt()
-                p.alpha = (230 * flicker).toInt()
-                c.drawCircle(tip + 1.1f * sin(i * .61f) + sin(i * 2.4f), y, .59f + .25f * sin(7f * i + 42 * t), p)
-            }
-            val flare = t.ease(0f, .14f) * (1 - t.ease(.32f, .76f))
-            if (flare > 0f) {
-                c.withTranslation(tip - 2f, 3f + (1 - t.ease(0f, .18f)) * 22f) {
-                    fire(c, t, flare)
+            p.color = Color.WHITE
+            c.drawBitmap(image, body, RectF(0f, -7.45f, 158f, 7.45f), p)
+            if (burn < 1f) {
+                c.withClip(tip, -8f, 21f, 8f) {
+                    p.alpha = ((1 - burn.ease(.7f, 1f)) * 255).toInt()
+                    c.drawBitmap(image, paper, RectF(0f, -7.5f, 21.5f, 7.5f), p)
                 }
             }
+            if (heat > 0f) {
+                val flicker = heat * (.89f + .08f * sin(t * 64) + .03f * cos(t * 101))
+                glow(c, tip, 0f, 30f, 0xffff5408.toInt(), flicker * .51f)
+                glow(c, tip, 0f, 12f, 0xffff8a16.toInt(), flicker * .84f)
+                p.shader = null
+                for (i in 0..27) {
+                    val y = i * .49f - 6.5f
+                    p.color = if (i % 3 == 0) 0xffffe78a.toInt() else 0xffff6611.toInt()
+                    p.alpha = (230 * flicker).toInt()
+                    c.drawCircle(tip + 1.1f * sin(i * .61f) + sin(i * 2.4f), y, .59f + .25f * sin(7f * i + 42 * t), p)
+                }
+                val flare = t.ease(0f, .14f) * (1 - t.ease(.32f, .76f))
+                if (flare > 0f) {
+                    c.withTranslation(tip - 2f, 3f + (1 - t.ease(0f, .18f)) * 22f) {
+                        fire(c, t, flare)
+                    }
+                }
+            }
+            if (t in .22f..2.41f) smoke(c, tip, t)
         }
-        if (t in .22f..2.41f) smoke(c, tip, t)
-        c.restore()
         if (transition > 0f) closePack(c, t, transition, pack)
-        c.restoreToCount(save)
     }
 
     private fun glow(c: Canvas, x: Float, y: Float, radius: Float, color: Int, alpha: Float) {
@@ -214,22 +210,21 @@ private class Ignition(resources: android.content.res.Resources) {
             p.shader = null
             p.color = 0xff473626.toInt()
             c.drawRect(-20.7f, -29.8f, 20.7f, -12f, p)
-            c.save()
-            c.clipRect(-25f, -130f, 25f, 0f)
-            for (i in 0..9) {
-                val column = i % 5
-                val drop = t.ease(1.28f + i * .083f, 1.65f + i * .083f)
-                val x = (column - 2) * 8.1f
-                val y = (if (i < 5) -30f else -24.5f) - (1 - drop) * 104f
-                c.withTranslation(x + (1 - drop) * x * .24f, y) {
-                    c.rotate(-90f + (1f - drop) * (column - 2) * 3f)
-                    p.color = Color.WHITE
-                    c.drawBitmap(image, stick, RectF(-74f, -4.05f, 0f, 4.05f), p)
+            c.withClip(-25f, -130f, 25f, 0f) {
+                for (i in 0..9) {
+                    val column = i % 5
+                    val drop = t.ease(1.28f + i * .083f, 1.65f + i * .083f)
+                    val x = (column - 2) * 8.1f
+                    val y = (if (i < 5) -30f else -24.5f) - (1 - drop) * 104f
+                    c.withTranslation(x + (1 - drop) * x * .24f, y) {
+                        c.rotate(-90f + (1f - drop) * (column - 2) * 3f)
+                        p.color = Color.WHITE
+                        c.drawBitmap(image, stick, RectF(-74f, -4.05f, 0f, 4.05f), p)
+                    }
+                    p.color = if (i < 5) 0xffebd8ae.toInt() else 0xffffedd5.toInt()
+                    c.drawOval(x - 3.8f, y - .65f, x + 3.8f, y + .65f, p)
                 }
-                p.color = if (i < 5) 0xffebd8ae.toInt() else 0xffffedd5.toInt()
-                c.drawOval(x - 3.8f, y - .65f, x + 3.8f, y + .65f, p)
             }
-            c.restore()
             p.shader = foil
             c.drawRect(-21f, -17.4f, 21f, -13f, p)
             p.shader = null

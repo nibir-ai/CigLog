@@ -95,10 +95,8 @@ private class JournalScene(context: Context) {
         intArrayOf(0xff9d8bca.toInt(), 0xffdacafa.toInt(), 0xffb4a2e5.toInt()), null, Shader.TileMode.CLAMP)
 
     fun draw(c: Canvas, w: Float, h: Float, page: Float, entrance: Float,
-             wide: Float, clock: Pair<String, Float>, dark: Boolean) {
+             wide: Float, clock: Pair<String, Float>, dark: Boolean) = c.withTranslation(w/2, h/2) {
         val unit = min(w, h) / 360f
-        val restore = c.save()
-        c.translate(w/2, h/2)
         c.scale(unit, unit)
         val enter = entrance.ease(0f,.58f)
         val turn = page.ease(.03f,.85f)
@@ -158,7 +156,6 @@ private class JournalScene(context: Context) {
             c.drawLine(-r*.41f,0f,r*.41f,0f,p)
             c.drawLine(0f,-r*.41f,0f,r*.41f,p)
         }
-        c.restoreToCount(restore)
     }
 
     private fun book(c: Canvas, entrance: Float, turn: Float) {
