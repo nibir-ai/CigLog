@@ -1,35 +1,74 @@
-# CigLog
+<p align="center">
+  <img src="docs/images/cover.png" width="100%" alt="CigLog — One tap to log a cigarette. A day you can read at a glance.">
+</p>
 
-Private cigarette journal for Android 8.0 and later, built with Kotlin and Jetpack Compose.
+<p align="center">
+  <a href="https://github.com/nibir-ai/CigLog/releases/latest/download/CigLog.apk"><img src="docs/images/download.svg" width="296" alt="Download CigLog for Android"></a>
+</p>
+<p align="center">
+  <b>Android 8.0+</b> &nbsp; · &nbsp; Signed APK &nbsp; · &nbsp; <a href="https://github.com/nibir-ai/CigLog/releases/latest">Release notes</a>
+</p>
 
-## Using it
+## Your day, hour by hour
 
-- Tap **Log cigarette** once. The log saves immediately. Tap **Undo** on the confirmation if it was a mistake.
-- Read the 24-hour dial clockwise from midnight. Each dot marks a log. Tap or drag around the ring to inspect an hour, then tap the center or wait to return to today.
-- The day changes at local midnight. Morning starts at 5 am, midday at 11 am, evening at 4 pm and night at 9 pm. The dial, hourly distribution and calendar share those colors.
-- **Stats** shows rolling 7-day and 30-day windows, or all time. Averages start at the later of the period start and the first log, include today and count zero days. The previous-period comparison appears once the journal covers that full period. Gaps use elapsed time between consecutive entries on the same local day. Peak hours are clock hours, with ties shown.
-- Every ten saved entries make a pack. The ignition and pack transition play for live in-app taps. The total for that transition spans days. Stats counts packs within the selected window. Deleting or undoing an entry reduces the corresponding counts.
-- In **History**, tap a date with a ring to jump to its logs. The number inside a ring is the count and the number beneath it is the date. Tap a row to edit or delete. **Add** records an earlier time.
-- The gear opens appearance, sound, haptics, widgets and CSV export. The widgets have two targets. Tap the dial to record without opening the app, or tap the count to open CigLog. If pinning is unavailable, open the launcher’s widget picker. Android may delay unattended date refresh while asleep. The next log always uses the current local day.
+Tap **Log cigarette** and the time is saved. The count rolls up, a brief spark lights the paper and a dot settles on the dial. Made a mistake? **Undo** takes it right back.
 
-No account, network permissions, ad SDK or cloud backup. SQLite stores absolute timestamps on the phone. Display and statistics use the current device time zone. Uninstalling removes this data. Export a CSV to retain a readable copy. CSV import is not implemented.
+<img src="docs/images/shots.png" width="100%" alt="Today’s dial, seven-day statistics and the history calendar on three Android screens">
 
-## Building
+[**Today**](docs/images/today.png) starts at midnight. Follow the colors through morning, midday, evening and night. Drag around the dial to inspect an hour.
 
-Install JDK 17, Android SDK platform 36 and build-tools 35.0.0. Set ANDROID_HOME or put sdk.dir in local.properties. The wrapper uses Gradle 8.13.
+[**Stats**](docs/images/stats.png) finds your peak hour and shows how your habits change over seven days, thirty days or all time. Every ten entries count as one pack.
 
-```sh
-./gradlew testDebugUnitTest assembleDebug
-./gradlew assembleRelease
+[**History**](docs/images/history.png) lets you revisit a day, correct a timestamp, record a missed cigarette or remove an entry.
+
+<details>
+<summary><b>See the tenth entry in motion</b></summary>
+
+<p align="center"><img src="docs/images/entry.gif" width="420" alt="A recording of the log button lighting up, then ten filters settling into a pack"></p>
+
+The pack count carries across days. The animation stays inside the button, so you can keep reading your totals. Sound and haptics are optional.
+
+</details>
+
+<br>
+
+<img align="right" src="docs/images/widgets.png" width="26%" alt="Compact and daily dial widgets on the Android home screen">
+
+## A tap from home
+
+Choose the **2×1** counter or the **4×2** daily dial during setup, in Settings or in Android’s widget picker.
+
+Tap **+** to record a cigarette without opening the app. Tap the count to open your journal.
+
+## Yours to keep
+
+CigLog works offline. There’s no account, network permission or cloud backup. Choose light, [dark](docs/images/dark.png) or system appearance.
+
+Use **Settings → Export log as CSV** before uninstalling or changing phones. Uninstalling removes your local journal.
+
+<br clear="all">
+
+---
+
+<details>
+<summary><b>Installing and updating</b></summary>
+
+Download <a href="https://github.com/nibir-ai/CigLog/releases/latest/download/CigLog.apk">CigLog.apk</a> on your Android phone. Open it and follow the Android installer. To update, install the new release over your current copy. Keep the existing app installed to preserve your history.
+
+</details>
+
+<details>
+<summary><b>Building from source</b></summary>
+
+Use JDK 17, Android SDK 36 and Build Tools 35.0.0. Set ANDROID_HOME to your SDK directory.
+
+~~~sh
+./gradlew testDebugUnitTest assembleRelease
 ./tools/sign-release.sh
-```
+~~~
 
-The last command requires ANDROID_HOME and produces CigLog.apk in the project root. It uses the existing private key and password under ~/.local/share/ciglog/signing/ or generates them on the first run. Keep that directory backed up securely and out of version control. Future in-place upgrades need the same signing key and package name. The debug and release keys differ, so use separate devices for testing and everyday logging.
+The signing script creates a private signing key under ~/.local/share/ciglog/signing on first use. Keep that directory private and backed up for your own future builds. A self-signed build cannot update an official release.
 
-## Materials
+</details>
 
-Manrope and Source Serif 4 are bundled with their OFL texts. The ignition image and prompt are documented in [Artwork](docs/Artwork.md). Both sound effects are synthesized locally by tools/make_sounds.py. The app draws the dial, time marks, smoke, flame, pack, charts and widget graphics using native Android and Compose drawing APIs. Files under screenshots/ are user references and stay outside the APK.
-
-## Motion previews
-
-The [app walkthrough](docs/previews/CigLog.mp4) and [widget walkthrough](docs/previews/widgets.mp4) show the Android 12 emulator and synthetic data. Because the emulator was headless, the clips include the app's ignition sound synchronized in post. Actual volume and haptics depend on device settings. The widget uses launcher animations for live taps, with a static update when system animators are disabled. Test phones may handle widget refresh and animations differently.
+<sub>Real Android captures with sample entries. Built with Kotlin and Jetpack Compose. Set in <a href="MANROPE-LICENSE.txt">Manrope</a> and <a href="SERIF-LICENSE.txt">Source Serif 4</a>.</sub>
