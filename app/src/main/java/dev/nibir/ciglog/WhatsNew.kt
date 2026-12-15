@@ -43,6 +43,7 @@ internal fun WhatsNew(close: () -> Unit, stories: Boolean, explore: () -> Unit) 
         ChangeRow(Mark.Chart,"See what changed","Compare weeks, spot recurring routines and check the dates behind each insight.")
         ChangeRow(Mark.Heartbeat,"Try one small change","Take a pause or try a seven-day experiment. Review what happened in Stats.")
         ChangeRow(Mark.Lock,"Keep it yours","Back up your journal or preview a story PDF. Analysis runs on your phone.")
+        ChangeRow(Mark.Widget,"Smoother widget corners","Both home screen widgets now use the same rounded outline for the background and tap highlight.")
         PrimaryAction(if(stories) "Explore my week" else "Got it") { if(stories) explore() else close() }
     }
 }

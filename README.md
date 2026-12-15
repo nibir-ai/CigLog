@@ -17,8 +17,11 @@
 - Explore repeated changes in **Stats → What changed together**. Rate what fits your experience. Feedback stays on your device.
 - Try a pause or seven-day experiment, then compare similar days.
 - Catch accidental repeat taps, back up your journal and preview private PDF stories.
+- Fixed uneven corners on the compact and wide home screen widgets. The tap highlight now follows the rounded edge.
 
 [Get the signed update](https://github.com/nibir-ai/CigLog/releases/download/v1.5.0/CigLog.apk) or use **Settings → App updates**. You can revisit this summary in **Settings → What’s new**.
+
+Already installed the original 1.5.0? Download the APK above and install it over your existing copy to get the widget fix (build 11). The in-app updater skips releases with the same version name.
 
 <br clear="all">
 

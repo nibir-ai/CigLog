@@ -2,7 +2,7 @@
     android:background="@drawable/widget_bg" android:id="@android:id/background"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:paddingHorizontal="14dp" android:paddingVertical="3dp"
-    android:clipChildren="false" android:clipToPadding="false"
+    android:clipToOutline="true" android:clipChildren="false" android:clipToPadding="false"
     android:contentDescription="@string/log_cigarette" android:foreground="?android:attr/selectableItemBackground">
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.08">
         <LinearLayout android:id="@+id/open" android:layout_width="match_parent" android:layout_height="match_parent"
