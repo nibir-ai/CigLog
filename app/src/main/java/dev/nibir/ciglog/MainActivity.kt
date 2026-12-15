@@ -31,9 +31,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.*
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.*
@@ -182,7 +185,7 @@ private fun CigLogApp(
 
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
     val logs = remember(entries, zone) { entries.orEmpty().localLogs(zone) }
-    val burn = remember(entries) { journal.burnFor(entries?.firstOrNull()) }
+    val burn = remember(entries) { journal.burnFor(entries.orEmpty()) }
     val week = remember(logs, today) { Insights(logs, today, Period.Week) }
     val stats = remember(logs, today, period) {
         if (period == Period.Week) week else Insights(logs, today, period)
@@ -242,8 +245,11 @@ private fun CigLogApp(
             Opening(ready = entries != null || failed, animate = opening, finished = opened)
         }
     }
-    if (settings) SettingsSheet(appearance, haptics, logs, zone, changeAppearance, changeHaptics,
-        { settings = false }, { message(it) })
+    val updates = viewModel<AppUpdates>()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { updates.checkIfDue() }
+    if (settings && !updates.visible) SettingsSheet(appearance, haptics, logs, zone, changeAppearance, changeHaptics,
+        { settings = false }, { message(it) }, { updates.visible = true })
+    if (updates.visible) UpdateSheet(updates)
     editing?.let { id ->
         val original = logs.find { it.entry.id == id }
         if (id == 0L || original != null) EntrySheet(original, zone, military, { editing = null }) {
@@ -255,17 +261,18 @@ private fun CigLogApp(
 @Composable
 private fun TabDock(page: Page, choose: (Page) -> Unit) {
     val position by animateFloatAsState(page.ordinal.toFloat(),
-        spring(dampingRatio = .79f, stiffness = 470f), label = "Moving selection")
+        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 560f, visibilityThreshold = .001f),
+        label = "Moving selection")
     val scale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.widthIn(max = 425.dp).fillMaxWidth().padding(horizontal = 25.dp, vertical = 10.dp)
         .clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xff3b302d), Color(0xff211c1b))))
         .border(1.dp, Color.White.copy(.12f), CircleShape).padding(6.dp)) {
         val labels = maxWidth / 3 > 94.dp * scale
         Row(Modifier.fillMaxWidth().selectableGroup().drawBehind {
-            val w = size.width / 3
-            val extra = kotlin.math.abs(kotlin.math.sin(position * Math.PI)).toFloat() * w * .11f
+            val w = size.width / Page.entries.size
+            val slot = if (layoutDirection == LayoutDirection.Rtl) Page.entries.lastIndex - position else position
             drawRoundRect(Brush.verticalGradient(listOf(Color(0xfff77533), Color(0xffd64609))),
-                Offset(position * w - extra, 0f), Size(w + extra * 2, size.height), CornerRadius(size.height / 2))
+                Offset(slot * w, 0f), Size(w, size.height), CornerRadius(size.height / 2))
         }, verticalAlignment = Alignment.CenterVertically) {
             Page.entries.forEach { target ->
                 val active = page == target
@@ -274,7 +281,7 @@ private fun TabDock(page: Page, choose: (Page) -> Unit) {
                     ((onPill - .3f) / .4f).coerceIn(0f, 1f))
                 Row(Modifier.weight(1f).clip(CircleShape)
                     .semantics { if (!labels) contentDescription = target.label }
-                    .selectable(active, role = Role.Tab) { choose(target) }
+                    .selectable(selected = active, interactionSource = null, indication = null, role = Role.Tab) { choose(target) }
                     .heightIn(min = 48.dp).padding(vertical = 6.dp),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.graphicsLayer {

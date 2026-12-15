@@ -99,6 +99,15 @@ class InsightsTest {
         assertEquals("1 pack + 9 loose", packLabel(19))
     }
 
+    @Test fun completedBoxesSurviveDayAndWeekBoundariesAndFollowUndo() {
+        val earlier = List(9) { log(10, it, 0) }
+        val ten = week(log(0, 12, 0), *earlier.toTypedArray())
+        assertEquals(1, ten.todayCount)
+        assertEquals(1, ten.total)
+        assertEquals(1, ten.lifetimePacks.completed)
+        assertEquals(0, week(*earlier.toTypedArray()).lifetimePacks.completed)
+    }
+
     @Test fun repeatedTimestampsAreSeparateEntries() {
         val data = week(log(0, 11), log(0, 11))
         assertEquals(2, data.total)

@@ -21,12 +21,14 @@ Tap the cigarette or **Log cigarette** to save the time. The count updates immed
 
 [**History**](docs/images/history.png) lets you revisit a day, correct a timestamp, record a missed cigarette or remove an entry.
 
+The box beside today’s count shows how many full packs you’ve logged across all days. At 29 entries it reads **×2**. Entry 30 changes it to **×3**. Undo and History corrections keep both counts in sync.
+
 <details>
-<summary><b>See the tenth entry in motion</b></summary>
+<summary><b>Watch the third pack finish on entry 30</b></summary>
 
-<p align="center"><img src="docs/images/entry.gif" width="420" alt="A cigarette lights, burns down and leaves a trail of smoke before a fresh one slides out of the pack"></p>
+<p align="center"><img src="docs/images/entry.gif" width="416" alt="The count changes from 29 to 30, the badge reaches three packs, and the empty pack closes before a fresh one opens"></p>
 
-The paper burns down in 17.4 seconds. The last ash falls and a fresh cigarette slides out of the pack. Every tenth entry closes a numbered pack first. The pack count carries across days.
+The paper burns down in 17.4 seconds. When the last ash falls, the pack opens to show the remaining cigarettes. Every tenth entry closes the empty box and starts a fresh pack.
 
 You can log again at any point. Sound and haptics are optional.
 
@@ -46,18 +48,26 @@ Tap the count to open Today. If a cigarette is still burning, the animation pick
 
 ## Yours to keep
 
-CigLog works offline. There’s no account, network permission or cloud backup. Choose light, [dark](docs/images/dark.png) or system appearance.
+Your journal works offline without an account or cloud backup. Choose light, [dark](docs/images/dark.png) or system appearance.
 
 Use **Settings → Export log as CSV** before uninstalling or changing phones. Uninstalling removes your local journal.
 
 <br clear="all">
+
+## Updates inside CigLog
+
+Open **Settings → [App updates](docs/images/updates.png) → Check for updates** to see what’s new. Turn on **Check automatically** to check GitHub when you open the app, at most once a day. It’s off by default.
+
+Tap **Download update** when you’re ready. CigLog checks the file size, SHA-256 digest, app ID, version and signing certificate before offering **Install update**. Android may ask you to allow installs from CigLog. Return to the app and confirm the update in Android’s installer.
+
+Only the updater uses the internet. Checks and downloads contact GitHub without sending your entries.
 
 ---
 
 <details>
 <summary><b>Installing and updating</b></summary>
 
-Download <a href="https://github.com/nibir-ai/CigLog/releases/latest/download/CigLog.apk">CigLog.apk</a> on your Android phone. Open it and follow the Android installer. To update, install the new release over your current copy. Keep the existing app installed to preserve your history.
+Download <a href="https://github.com/nibir-ai/CigLog/releases/latest/download/CigLog.apk">CigLog.apk</a> on your Android phone. Open it and follow the Android installer. If you’re on 1.2.0 or earlier, install this APK over your current copy once to get in-app updates. Keep the existing app installed to preserve your history.
 
 </details>
 

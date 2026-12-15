@@ -31,6 +31,7 @@ class Insights(history: List<Log>, val today: LocalDate, period: Period) {
     val logs = history.filter { it.date >= since && it.date <= today }
     val byDate = logs.groupBy { it.date }
     val total = logs.size
+    internal val lifetimePacks = PackTally(history.size)
     val days = if (history.isEmpty()) 0 else ChronoUnit.DAYS.between(since, today).toInt() + 1
     val dailyAverage = if (days == 0) 0.0 else total.toDouble() / days
     val hours = IntArray(24).apply { logs.forEach { this[it.time.hour]++ } }
@@ -81,11 +82,20 @@ fun Insights.peakLabel(military: Boolean): String = when (peakHours.size) {
     else -> "${peakHours.size} hours tied"
 }
 
+/** Boxes are counted from entries, so edits and undo never leave a stale counter. */
+internal class PackTally(total: Int) {
+    val completed = total / SIZE
+    val loose = total % SIZE
+    val justCompleted = if (loose == 0) completed else 0
+    val availableForRefill = SIZE - loose
+
+    companion object { const val SIZE = 10 }
+}
+
 fun packLabel(total: Int): String {
-    val full = total / 10
-    val loose = total % 10
-    val label = if (full == 1) "1 pack" else "$full packs"
-    return if (loose == 0) label else "$label + $loose loose"
+    val packs = PackTally(total)
+    val label = if (packs.completed == 1) "1 pack" else "${packs.completed} packs"
+    return if (packs.loose == 0) label else "$label + ${packs.loose} loose"
 }
 
 // Resolve a twelve-hour clock angle into the nearest minute of a 24-hour day.

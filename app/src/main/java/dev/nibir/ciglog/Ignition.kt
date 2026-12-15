@@ -138,7 +138,7 @@ private class Ignition(resources: android.content.res.Resources, private val dar
                     burning(c, t)
                 }
             } else {
-                refill(c, t - run.refillAt, run.pack)
+                refill(c, t - run.refillAt, run.packs)
             }
         }
 
@@ -257,25 +257,13 @@ private class Ignition(resources: android.content.res.Resources, private val dar
         }
     }
 
-    private fun refill(c: Canvas, t: Float, number: Int) {
-        // On a tenth entry show the ten filters dropping in and the numbered
-        // pack closing. Every entry then uses the same opening and extraction.
-        val intro = if (number > 0) t + Burn.PACK_EXTRA else t
-        val drop = if (number > 0) intro else 10f
-        val closing = drop.ease(.84f, 1.1f)
-        val tilt = t.ease(.10f, .79f)
-        val leave = t.ease(1.56f, 2.06f)
-        val rise = intro.ease(0f, .37f)
-        val open = 1 - closing + t.ease(.34f, .72f) * (1 - t.ease(1.33f, 1.65f))
-        val pull = t.ease(.72f, 1.38f)
-        val x = -16f - 48f * tilt - 19f * leave
-        val y = (1 - rise) * 24f + 12f * tilt + 15f * leave
-        val angle = -7f * (1 - rise) + 67f * tilt + leave * 16f
-        val scale = 1 - .22f * tilt - (1 - closing) * .18f
-        val turn = t.ease(1.38f, 2.08f)
+    // Back row first. The last remaining cigarette always occupies the
+    // centre front slot, which lines up with the extraction path.
+    private val slots = intArrayOf(7, 6, 8, 5, 9, 2, 1, 3, 0, 4)
+
+    private fun drawPack(c: Canvas, x: Float, y: Float, angle: Float, scale: Float,
+                         open: Float, remaining: Int, pull: Float = 0f, extracted: Boolean = false) {
         c.withTranslation(x, y) {
-            // The carton emerges from just behind the button.
-            c.scale(rise * (1 - leave), rise * (1 - leave))
             c.rotate(angle)
             c.scale(scale, scale)
             if (open > 0f) {
@@ -287,21 +275,20 @@ private class Ignition(resources: android.content.res.Resources, private val dar
                 p.color = 0xff473626.toInt()
                 c.drawRect(-20.7f, -29.8f, 20.7f, -12f, p)
                 c.withClip(-23f, -152f, 23f, -13f) {
-                    for (i in 0..9) {
-                        if (i == 7 && turn > 0f) continue
+                    for (index in remaining - 1 downTo 0) {
+                        val i = slots[index]
+                        if (i == 7 && extracted) continue
                         val slot = (i % 5 - 2) * 8.1f
-                        val fall = drop.ease(.045f + i * .058f, .35f + i * .058f)
-                        val top = (if (i < 5) -30f else -24.5f) - (1 - fall) * 31f -
+                        val top = (if (i < 5) -30f else -24.5f) -
                             (if (i == 7) pull * 73 else 0f)
                         c.withTranslation(slot, top) {
-                            c.scale(fall, fall)
                             c.rotate(-90f)
                             c.scale(.395f, .53f)
                             c.translate(-158f, 0f)
                             fresh(c)
                         }
                         p.color = 0xfff6e3c4.toInt()
-                        c.drawOval(slot - 3.8f * fall, top - .65f, slot + 3.8f * fall, top + .65f, p)
+                        c.drawOval(slot - 3.8f, top - .65f, slot + 3.8f, top + .65f, p)
                     }
                 }
                 p.shader = foil
@@ -321,16 +308,39 @@ private class Ignition(resources: android.content.res.Resources, private val dar
                 }
             }
         }
-        if (number > 0 && t < .18f) {
-            val caption = drop.ease(.94f, 1.17f) * (1 - t.ease(-.14f, .18f))
+    }
+
+    private fun refill(c: Canvas, t: Float, packs: PackTally) {
+        // The tenth cigarette empties this box. Close it and move it away
+        // before taking the first cigarette out of a fresh box.
+        if (t < 0f) {
+            val elapsed = t + Burn.PACK_EXTRA
+            val rise = elapsed.ease(0f, .36f)
+            val leave = elapsed.ease(1.31f, Burn.PACK_EXTRA)
+            val open = 1 - elapsed.ease(.78f, 1.06f)
+            drawPack(c, -24f - 42f * leave, (1 - rise) * 22f + 20f * leave,
+                -7f * (1 - rise) - leave * 18f, rise * (1 - leave) * .86f, open, remaining = 0)
+            val caption = elapsed.ease(.31f, .66f) * (1 - leave)
             p.color = if (dark) 0xfffdfaf4.toInt() else 0xff241d1b.toInt()
             p.alpha = (255 * caption).toInt()
             p.textAlign = Paint.Align.LEFT
             p.typeface = Typeface.DEFAULT_BOLD
-            p.textSize = 14f
-            c.drawText("Pack", 20f, -3f + 10 * (1 - caption), p)
-            c.drawText("#$number", 20f, 14f + 10 * (1 - caption), p)
+            p.textSize = 13f
+            c.drawText("Box #${packs.completed}", 6f, -2f + 8 * (1 - caption), p)
+            c.drawText("finished", 6f, 13f + 8 * (1 - caption), p)
+            return
         }
+        val tilt = t.ease(.10f, .79f)
+        val leave = t.ease(1.56f, 2.06f)
+        val rise = t.ease(0f, .37f)
+        val open = t.ease(.34f, .72f) * (1 - t.ease(1.33f, 1.65f))
+        val pull = t.ease(.72f, 1.38f)
+        val x = -16f - 48f * tilt - 19f * leave
+        val y = (1 - rise) * 24f + 12f * tilt + 15f * leave
+        val angle = -7f * (1 - rise) + 67f * tilt + leave * 16f
+        val scale = (1 - .22f * tilt) * rise * (1 - leave)
+        val turn = t.ease(1.38f, 2.08f)
+        drawPack(c, x, y, angle, scale, open, packs.availableForRefill, pull, turn > 0f)
         // Continue in stage coordinates from the exact point where the paper
         // clears the mouth. The box can now drop away independently.
         if (turn > 0f) {

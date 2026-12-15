@@ -3,7 +3,9 @@ package dev.nibir.ciglog
 import kotlin.math.sin
 
 /** A live entry owns a finite animation. Only the clock advances, never the journal. */
-internal data class Burn(val entryId: Long, val startMs: Long, val pack: Int) {
+internal data class Burn(val entryId: Long, val startMs: Long, val count: Int) {
+    val packs = PackTally(count)
+    val pack = packs.justCompleted
     val refillAt = if (pack > 0) PACK_START + PACK_EXTRA else PACK_START
     val closeAt = refillAt + 1.65f
     val finishAt = refillAt + 2.12f
@@ -16,8 +18,16 @@ internal data class Burn(val entryId: Long, val startMs: Long, val pack: Int) {
         const val PACK_EXTRA = 1.68f
         const val LAST_FRAME = 22f
 
-        fun start(entryId: Long, startMs: Long, count: Int) =
-            Burn(entryId, startMs, if (count % 10 == 0) count / 10 else 0)
+        fun resume(entries: List<Entry>, entryId: Long, startMs: Long, elapsedRealtimeMs: Long, nowMs: Long): Burn? {
+            val latest = entries.firstOrNull() ?: return null
+            if (latest.id != entryId) return null
+            val burn = Burn(entryId, startMs, entries.size)
+            val elapsed = elapsedRealtimeMs - startMs
+            if (elapsed < 0 || elapsed >= burn.finishAt * 1000) return null
+            // A reboot or timestamp edit can leave a plausible but stale elapsed time.
+            if (kotlin.math.abs(nowMs - latest.millis - elapsed) > 2000) return null
+            return burn
+        }
 
         // Gentle changes in speed with each draw. The ember always moves forward.
         fun consumed(t: Float): Float {

@@ -18,10 +18,12 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
@@ -70,7 +72,7 @@ fun StatsScreen(stats: Insights, period: Period, military: Boolean, top: Dp, cho
                 }
             }
 
-            if (stats.total > 0) Text(packLabel(stats.total) + "  ·  10 per pack",
+            if (stats.total > 0) Text(packLabel(stats.total) + "  ·  ${PackTally.SIZE} per pack",
                 style = type.titleSmall, color = palette.onSurface)
             stats.previousTotal?.let { previous ->
                 val change = stats.total - previous
@@ -159,6 +161,11 @@ private fun Fact(label: String, value: String) {
 @Composable
 private fun HourChart(stats: Insights, military: Boolean) {
     var selected by remember(stats) { mutableStateOf<Int?>(null) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    fun hourAt(x: Float, width: Int): Int {
+        val column = (x * 24 / width).toInt().coerceIn(0, 23)
+        return if (rtl) 23 - column else column
+    }
     val max = stats.hours.maxOrNull()?.coerceAtLeast(1) ?: 1
     val focus = selected ?: stats.peakHours.firstOrNull() ?: 0
     val caption = if (selected == null) stats.peakLabel(military) else hourRange(focus, military)
@@ -183,12 +190,12 @@ private fun HourChart(stats: Insights, military: Boolean) {
         }, style = type.bodyMedium, color = secondary)
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth().height(95.dp)
-            .pointerInput(stats) {
-                detectTapGestures { selected = (it.x * 24 / size.width).toInt().coerceIn(0, 23) }
-            }.pointerInput(stats) {
+            .pointerInput(stats, rtl) {
+                detectTapGestures { selected = hourAt(it.x, size.width) }
+            }.pointerInput(stats, rtl) {
                 detectHorizontalDragGestures { change, _ ->
                     change.consume()
-                    selected = (change.position.x * 24 / size.width).toInt().coerceIn(0, 23)
+                    selected = hourAt(change.position.x, size.width)
                 }
             }.semantics {
                 contentDescription = "Cigarettes by hour"

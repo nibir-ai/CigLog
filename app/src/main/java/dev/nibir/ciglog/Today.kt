@@ -1,6 +1,7 @@
 package dev.nibir.ciglog
 
 import android.animation.ValueAnimator
+import android.graphics.BitmapFactory
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -18,6 +19,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -122,21 +124,33 @@ private fun DailyView(week: Insights, last: Entry?, now: Long, compact: Boolean,
             }
             Column(Modifier.weight(1f).padding(start = 10.dp).clearAndSetSemantics {
                 liveRegion = LiveRegionMode.Polite
-                contentDescription = "$label, $count ${cigarettes(count)}, $since"
+                val completed = week.lifetimePacks.completed
+                val boxes = if (completed == 1) "1 complete box" else "$completed complete boxes"
+                contentDescription = "$label, $count ${cigarettes(count)}, $since. " +
+                    "$boxes all time, ${PackTally.SIZE} cigarettes per box."
             }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(label, style = type.labelMedium, color = palette.onSurfaceVariant)
-                AnimatedContent(count, transitionSpec = {
-                    if (scrub != null) return@AnimatedContent EnterTransition.None togetherWith ExitTransition.None
-                    val sign = if (targetState > initialState) 1 else -1
-                    (slideInVertically(tween(340, easing = LinearOutSlowInEasing)) { it * sign / 3 } +
-                        fadeIn(tween(230))) togetherWith
-                        (slideOutVertically(tween(145)) { -it * sign / 3 } + fadeOut(tween(120)))
-                }, label = "Count") {
-                    val size = diameter.value * (if (it < 100) .49f else .34f) / scale
-                    Box(Modifier.height(diameter * .56f).wrapContentHeight(unbounded = true)) {
-                        Text(it.toString(), style = display(88).copy(fontSize = size.sp, lineHeight = size.sp,
-                            letterSpacing = (-.055f * size).sp), maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AnimatedContent(count, transitionSpec = {
+                        if (scrub != null) return@AnimatedContent EnterTransition.None togetherWith ExitTransition.None
+                        val sign = if (targetState > initialState) 1 else -1
+                        (slideInVertically(tween(340, easing = LinearOutSlowInEasing)) { it * sign / 3 } +
+                            fadeIn(tween(230))) togetherWith
+                            (slideOutVertically(tween(145)) { -it * sign / 3 } + fadeOut(tween(120)))
+                    }, label = "Count") {
+                        val size = diameter.value * when (it.toString().length) {
+                            1 -> .49f
+                            2 -> .40f
+                            3 -> .29f
+                            else -> .21f
+                        } / scale
+                        Box(Modifier.height(diameter * .56f).wrapContentHeight(unbounded = true)) {
+                            Text(it.toString(), style = display(88).copy(fontSize = size.sp, lineHeight = size.sp,
+                                letterSpacing = (-.055f * size).sp), maxLines = 1)
+                        }
                     }
+                    Spacer(Modifier.width(diameter * .055f))
+                    PackBadge(week.lifetimePacks.completed, diameter * .23f)
                 }
                 Text(cigarettes(count), style = type.titleMedium, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(7.dp))
@@ -145,6 +159,40 @@ private fun DailyView(week: Insights, last: Entry?, now: Long, compact: Boolean,
         }
     }
     Timeline(times, hour, military, compact, onScrub) { showLatest = false; selection = it }
+}
+
+@Composable
+private fun PackBadge(completed: Int, width: Dp) {
+    val resources = LocalResources.current
+    val artwork = remember(resources) {
+        BitmapFactory.decodeResource(resources, R.drawable.marlboro,
+            BitmapFactory.Options().apply { inSampleSize = 4 }).asImageBitmap()
+    }
+    val scale = LocalDensity.current.fontScale
+    val pop = remember { Animatable(0f) }
+    var previous by remember { mutableIntStateOf(completed) }
+    LaunchedEffect(completed) {
+        val changed = completed != previous
+        previous = completed
+        if (changed) {
+            pop.snapTo(1f)
+            pop.animateTo(0f, spring(dampingRatio = .55f, stiffness = 260f))
+        }
+    }
+    Box(Modifier.width(width).height(width * 1.77f), contentAlignment = Alignment.TopCenter) {
+        Image(artwork, null, Modifier.width(width).height(width * 1.5f).graphicsLayer {
+            rotationZ = 6f - pop.value * 13f
+            scaleX = 1f + pop.value * .09f
+            scaleY = scaleX
+        })
+        AnimatedContent(completed, modifier = Modifier.align(Alignment.BottomCenter)
+            .background(palette.surface, CircleShape).border(1.dp, palette.outlineVariant, CircleShape)
+            .padding(horizontal = 5.dp, vertical = 1.dp), label = "Completed boxes") {
+            val size = minOf(12f, (width.value - 10) / (.68f * (it.toString().length + 1))) / scale
+            Text("×$it", style = type.labelSmall.copy(fontSize = size.sp, lineHeight = (size * 1.25f).sp),
+                maxLines = 1)
+        }
+    }
 }
 
 @Composable
@@ -264,12 +312,13 @@ private fun Timeline(times: List<Float>, hour: Int?, military: Boolean, compact:
                 drawCircle(tone, 2.7.dp.toPx(), Offset(x, y))
             }
         }
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 3.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 3.dp),
+            contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft) {
             labels.forEachIndexed { i, label ->
                 val offset = (maxWidth * (i / 4f) - 16.dp).coerceIn(0.dp, maxWidth - 32.dp)
-                Text(label, Modifier.offset(x = offset).width(32.dp), style = type.labelSmall.copy(
+                Text(label, Modifier.absoluteOffset(x = offset).width(32.dp), style = type.labelSmall.copy(
                     fontSize = (12 / scale).sp), textAlign = when (i) {
-                    0 -> TextAlign.Start; 4 -> TextAlign.End; else -> TextAlign.Center
+                    0 -> TextAlign.Left; 4 -> TextAlign.Right; else -> TextAlign.Center
                 }, color = guide)
             }
         }

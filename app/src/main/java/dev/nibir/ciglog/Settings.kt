@@ -31,7 +31,7 @@ fun SettingRow(mark: Mark, title: String, action: () -> Unit) {
 fun SettingsSheet(
     appearance: Int, haptics: Boolean, logs: List<Log>, zone: ZoneId,
     changeAppearance: (Int) -> Unit, changeHaptics: (Boolean) -> Unit, close: () -> Unit,
-    notify: (String) -> Unit
+    notify: (String) -> Unit, openUpdates: () -> Unit
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as CigLog
@@ -89,6 +89,7 @@ fun SettingsSheet(
                 style = type.bodyMedium, color = palette.onSurfaceVariant)
         }
         HorizontalDivider(color = palette.outlineVariant)
+        SettingRow(Mark.Update, "App updates  ·  ${BuildConfig.VERSION_NAME}", openUpdates)
         if (exporting) Working("Exporting log…") else SettingRow(Mark.Download, "Export log as CSV") { export.launch("CigLog-${LocalDate.now(zone)}.csv") }
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {

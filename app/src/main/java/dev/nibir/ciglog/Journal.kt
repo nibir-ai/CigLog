@@ -44,15 +44,10 @@ class Journal(private val app: CigLog) {
 
     // A widget can start the burn before an activity exists. Keep only an ID
     // and animation metadata, so the journal remains the source of truth.
-    internal fun burnFor(latest: Entry?): Burn? {
-        if (latest == null || latest.id != prefs.getLong("burn_id", -1L)) return null
-        val burn = Burn(latest.id, prefs.getLong("burn_start", 0L), prefs.getInt("burn_pack", 0))
-        val elapsed = SystemClock.elapsedRealtime() - burn.startMs
-        if (elapsed < 0 || elapsed >= burn.finishAt * 1000) return null
-        // Reject a stale elapsed-time reading after a reboot or timestamp edit.
-        if (kotlin.math.abs(System.currentTimeMillis() - latest.millis - elapsed) > 2000) return null
-        return burn
-    }
+    internal fun burnFor(entries: List<Entry>) = Burn.resume(
+        entries, prefs.getLong("burn_id", -1L), prefs.getLong("burn_start", 0L),
+        SystemClock.elapsedRealtime(), System.currentTimeMillis()
+    )
 
     private val snapshot = MutableStateFlow<List<Entry>?>(null)
     val entries = snapshot.asStateFlow()
@@ -77,7 +72,7 @@ class Journal(private val app: CigLog) {
     }
 
     private suspend fun <T> change(
-        onCommit: (T, Int) -> Unit = { _, _ -> },
+        onCommit: (T) -> Unit = {},
         block: SQLiteDatabase.() -> T
     ): T = withContext(Dispatchers.IO) {
         mutex.withLock {
@@ -92,20 +87,18 @@ class Journal(private val app: CigLog) {
             } finally {
                 database.endTransaction()
             }
-            onCommit(result, updated.size)
+            onCommit(result)
             snapshot.value = updated
             updateWidgets(animate = true)
             result
         }
     }
 
-    suspend fun add(at: Long, live: Boolean = false): Entry = change(onCommit = { added, count ->
+    suspend fun add(at: Long, live: Boolean = false): Entry = change(onCommit = { added ->
         if (live) {
-            val burn = Burn.start(added.id, SystemClock.elapsedRealtime(), count)
             prefs.edit {
-                putLong("burn_id", burn.entryId)
-                putLong("burn_start", burn.startMs)
-                putInt("burn_pack", burn.pack)
+                putLong("burn_id", added.id)
+                putLong("burn_start", SystemClock.elapsedRealtime())
             }
         }
     }) {
